@@ -1,0 +1,184 @@
+package com.ror.nms2
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
+data class GmailLookupResult(
+    val senderQuery: String,
+    val messageId: String?,
+    val subject: String?,
+    val from: String?,
+    val date: String?,
+    val snippet: String?,
+    val attachmentFile: File?,
+    val attachmentMimeType: String?,
+    val attachmentName: String?,
+    val attachmentBytes: Int?,
+    val outcome: Outcome
+) {
+    enum class Outcome {
+        NO_MESSAGES,
+        NO_ATTACHMENTS,
+        ATTACHMENT_DOWNLOADED
+    }
+}
+
+class GmailApiClient(private val outputDirectory: File) {
+    fun findLatestMessageAndDownloadAttachment(sender: String, accessToken: String): GmailLookupResult {
+        val listResponse = getJson(
+            path = "/gmail/v1/users/me/messages?q=${
+                urlEncode("from:$sender")
+            }&maxResults=50",
+            accessToken = accessToken
+        )
+        val messages = listResponse.optJSONArray("messages")
+        if (messages == null || messages.length() == 0) {
+            return GmailLookupResult(
+                senderQuery = sender,
+                messageId = null,
+                subject = null,
+                from = null,
+                date = null,
+                snippet = null,
+                attachmentFile = null,
+                attachmentMimeType = null,
+                attachmentName = null,
+                attachmentBytes = null,
+                outcome = GmailLookupResult.Outcome.NO_MESSAGES
+            )
+        }
+
+        for (index in 0 until messages.length()) {
+            val messageId = messages.getJSONObject(index).getString("id")
+            val message = getJson(
+                path = "/gmail/v1/users/me/messages/$messageId?format=full",
+                accessToken = accessToken
+            )
+            val payload = message.optJSONObject("payload") ?: JSONObject()
+
+            val part = GmailAttachmentUtils.firstAttachment(flattenAttachments(payload))
+            if (part != null) {
+                val bytes = when {
+                    !part.inlineData.isNullOrBlank() -> GmailAttachmentUtils.decodeBase64Url(part.inlineData)
+                    !part.attachmentId.isNullOrBlank() -> {
+                        val attachmentBody = getJson(
+                            path = "/gmail/v1/users/me/messages/$messageId/attachments/${part.attachmentId}",
+                            accessToken = accessToken
+                        )
+                        GmailAttachmentUtils.decodeBase64Url(attachmentBody.getString("data"))
+                    }
+
+                    else -> throw IOException("Attachment metadata exists but Gmail did not return attachment data.")
+                }
+
+                if (!outputDirectory.exists()) {
+                    outputDirectory.mkdirs()
+                }
+
+                val outputFile = File(outputDirectory, GmailAttachmentUtils.sanitizeFileName(part.fileName))
+                outputFile.writeBytes(bytes)
+
+                return GmailLookupResult(
+                    senderQuery = sender,
+                    messageId = messageId,
+                    subject = headerValue(payload, "Subject"),
+                    from = headerValue(payload, "From"),
+                    date = headerValue(payload, "Date"),
+                    snippet = message.optString("snippet"),
+                    attachmentFile = outputFile,
+                    attachmentMimeType = part.mimeType,
+                    attachmentName = part.fileName,
+                    attachmentBytes = bytes.size,
+                    outcome = GmailLookupResult.Outcome.ATTACHMENT_DOWNLOADED
+                )
+            }
+        }
+
+        return GmailLookupResult(
+            senderQuery = sender,
+            messageId = null,
+            subject = null,
+            from = null,
+            date = null,
+            snippet = null,
+            attachmentFile = null,
+            attachmentMimeType = null,
+            attachmentName = null,
+            attachmentBytes = null,
+            outcome = GmailLookupResult.Outcome.NO_ATTACHMENTS
+        )
+    }
+
+    private fun getJson(path: String, accessToken: String): JSONObject {
+        val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+            connectTimeout = 15_000
+            readTimeout = 15_000
+        }
+
+        return connection.useJsonResponse()
+    }
+
+    private fun flattenAttachments(part: JSONObject): Sequence<GmailAttachmentPart> = sequence {
+        val fileName = part.optString("filename")
+        if (fileName.isNotBlank()) {
+            val body = part.optJSONObject("body")
+            yield(
+                GmailAttachmentPart(
+                    fileName = fileName,
+                    mimeType = part.optString("mimeType"),
+                    attachmentId = body?.optString("attachmentId"),
+                    inlineData = body?.optString("data"),
+                    contentDisposition = headerValue(part, "Content-Disposition")
+                )
+            )
+        }
+
+        val parts = part.optJSONArray("parts") ?: JSONArray()
+        for (index in 0 until parts.length()) {
+            yieldAll(flattenAttachments(parts.getJSONObject(index)))
+        }
+    }
+
+    private fun headerValue(payload: JSONObject, headerName: String): String? {
+        val headers = payload.optJSONArray("headers") ?: return null
+        for (index in 0 until headers.length()) {
+            val header = headers.getJSONObject(index)
+            if (headerName.equals(header.optString("name"), ignoreCase = true)) {
+                return header.optString("value")
+            }
+        }
+        return null
+    }
+
+    private fun HttpURLConnection.useJsonResponse(): JSONObject {
+        return try {
+            val body = (if (responseCode in 200..299) inputStream else errorStream)
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                .orEmpty()
+            if (responseCode !in 200..299) {
+                throw IOException("Gmail API request failed with HTTP $responseCode: $body")
+            }
+            JSONObject(body)
+        } finally {
+            disconnect()
+        }
+    }
+
+    private fun urlEncode(value: String): String {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
+    }
+
+    private companion object {
+        const val BASE_URL = "https://gmail.googleapis.com"
+    }
+}
