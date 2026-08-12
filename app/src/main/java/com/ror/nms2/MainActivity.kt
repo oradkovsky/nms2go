@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         senderInput = findViewById(R.id.senderInput)
+        senderInput.setText(DEFAULT_SENDER)
         fetchButton = findViewById(R.id.fetchButton)
         statusText = findViewById(R.id.statusText)
 
@@ -220,5 +221,6 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val TAG = "MainActivity"
         const val GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+        const val DEFAULT_SENDER = "ostap.radkovskyy@gmail.com"
     }
 }

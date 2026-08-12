@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">nms2</string>
-    <string name="gmail_sender_hint">sender@example.com</string>
     <string name="gmail_sender_label">Sender to find</string>
     <string name="gmail_fetch_button">Find latest attachment</string>
     <string name="gmail_status_idle">Enter a sender email and tap the button to authorize Gmail access.</string>
