@@ -15,6 +15,15 @@ object GmailAttachmentUtils {
         return parts.firstOrNull { it.isDownloadableAttachment() }
     }
 
+    fun firstExcelAttachment(parts: Sequence<GmailAttachmentPart>): GmailAttachmentPart? {
+        return parts.firstOrNull { it.isDownloadableAttachment() && it.isExcelFile() }
+    }
+
+    private fun GmailAttachmentPart.isExcelFile(): Boolean {
+        val name = fileName.lowercase()
+        return name.endsWith(".xls") || name.endsWith(".xlsx")
+    }
+
     private fun GmailAttachmentPart.isDownloadableAttachment(): Boolean {
         if (fileName.isBlank()) {
             return false

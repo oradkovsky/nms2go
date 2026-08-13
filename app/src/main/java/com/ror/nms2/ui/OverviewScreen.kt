@@ -1,0 +1,178 @@
+package com.ror.nms2.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.ror.nms2.R
+import com.ror.nms2.SenderOverview
+import com.ror.nms2.data.SenderEntity
+
+@Composable
+fun OverviewScreen(
+    senders: List<SenderEntity>,
+    loading: Boolean,
+    statusText: String,
+    overviewResults: List<SenderOverview>,
+    onLoad: () -> Unit,
+    onParseItem: (SenderOverview) -> Unit
+) {
+    LaunchedEffect(senders, overviewResults) {
+        if (senders.isNotEmpty() && overviewResults.isEmpty() && !loading) {
+            onLoad()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.overview_intro),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (senders.isEmpty()) {
+            Text(
+                text = stringResource(R.string.overview_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            OverviewList(results = overviewResults, onParseItem = onParseItem)
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
+private fun OverviewList(
+    results: List<SenderOverview>,
+    onParseItem: (SenderOverview) -> Unit
+) {
+    if (results.isEmpty()) {
+        Text(
+            text = stringResource(R.string.overview_loading_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    LazyColumn {
+        items(results, key = { it.senderQuery }) { result ->
+            OverviewRow(result = result, onParseItem = onParseItem)
+        }
+    }
+}
+
+@Composable
+private fun OverviewRow(
+    result: SenderOverview,
+    onParseItem: (SenderOverview) -> Unit
+) {
+    val onClick: (() -> Unit)? = if (result.status == SenderOverview.Status.FOUND) {
+        { onParseItem(result) }
+    } else {
+        null
+    }
+    val cardModifier = Modifier
+        .fillMaxWidth()
+        .padding(bottom = 12.dp)
+    if (onClick != null) {
+        OutlinedCard(
+            onClick = onClick,
+            modifier = cardModifier
+        ) {
+            OverviewRowContent(result)
+        }
+    } else {
+        OutlinedCard(modifier = cardModifier) {
+            OverviewRowContent(result)
+        }
+    }
+}
+
+@Composable
+private fun OverviewRowContent(result: SenderOverview) {
+    Column(modifier = Modifier.padding(16.dp)) {
+        Text(
+            text = result.senderQuery,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(4.dp))
+        when (result.status) {
+            SenderOverview.Status.FOUND -> {
+                Text(
+                    text = result.subject ?: stringResource(R.string.overview_no_subject),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                result.date?.let { date ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = date,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.overview_tap_to_parse),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            SenderOverview.Status.NO_ATTACHMENTS -> {
+                Text(
+                    text = stringResource(R.string.overview_no_attachments),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            SenderOverview.Status.NO_MESSAGES -> {
+                Text(
+                    text = stringResource(R.string.overview_no_messages),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}

@@ -1,34 +1,36 @@
 package com.ror.nms2
 
-import android.app.Activity
 import android.content.IntentSender
 import android.os.Bundle
 import android.util.Log
-import android.widget.EditText
-import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
-import com.google.android.material.button.MaterialButton
+import com.ror.nms2.data.SenderEntity
+import com.ror.nms2.ui.Nms2App
+import com.ror.nms2.ui.SenderViewModel
+import com.ror.nms2.ui.theme.Nms2Theme
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
 
-    private lateinit var senderInput: EditText
-    private lateinit var fetchButton: MaterialButton
-    private lateinit var statusText: TextView
-
-    private var pendingSender: String? = null
+    private var pendingSenders: List<String> = emptyList()
+    private var pendingAuthorizationAction: ((AuthorizationResult) -> Unit)? = null
 
     private val authorizationLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -38,7 +40,8 @@ class MainActivity : AppCompatActivity() {
             IntentSender.SendIntentException::class.java
         )
         if (sendIntentException != null) {
-            setLoading(false)
+            pendingAuthorizationAction = null
+            setIsLoading(false)
             renderStatus(
                 "Google authorization UI could not be launched: ${sendIntentException.localizedMessage.orEmpty()}"
             )
@@ -46,7 +49,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (result.data == null) {
-            setLoading(false)
+            pendingAuthorizationAction = null
+            setIsLoading(false)
             renderStatus(
                 "Google returned no authorization data. If you dismissed the consent screen, this is a real cancel. Otherwise, check the OAuth consent screen and test-user setup."
             )
@@ -56,9 +60,12 @@ class MainActivity : AppCompatActivity() {
         try {
             val authorizationResult =
                 authorizationClient.getAuthorizationResultFromIntent(result.data)
-            consumeAuthorizationResult(authorizationResult)
+            val action = pendingAuthorizationAction
+            pendingAuthorizationAction = null
+            action?.invoke(authorizationResult)
         } catch (e: ApiException) {
-            setLoading(false)
+            pendingAuthorizationAction = null
+            setIsLoading(false)
             Log.w(TAG, "Authorization result parsing failed", e)
             val baseMessage = when (e.statusCode) {
                 16 -> "Authorization was cancelled or no Google account was selected."
@@ -70,16 +77,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var isLoading by mutableStateOf(false)
+    private var statusText by mutableStateOf("")
+    private var overviewResults by mutableStateOf<List<SenderOverview>>(emptyList())
+    private var parsedExcel by mutableStateOf<ParsedExcel?>(null)
+    private var orderQuantities by mutableStateOf<Map<Int, Int>>(emptyMap())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        statusText = getString(R.string.gmail_status_idle)
 
-        senderInput = findViewById(R.id.senderInput)
-        senderInput.setText(DEFAULT_SENDER)
-        fetchButton = findViewById(R.id.fetchButton)
-        statusText = findViewById(R.id.statusText)
-
-        fetchButton.setOnClickListener { authorizeAndFetch() }
+        setContent {
+            val senderViewModel: SenderViewModel = viewModel()
+            val senders by senderViewModel.senders.collectAsState()
+            Nms2Theme {
+                Nms2App(
+                    senders = senders,
+                    onAddSender = senderViewModel::addSender,
+                    onUpdateSender = senderViewModel::updateSender,
+                    onRemoveSender = senderViewModel::removeSender,
+                    loading = isLoading,
+                    statusText = statusText,
+                    overviewResults = overviewResults,
+                    onLoad = { loadOverview(senders) },
+                    parsedExcel = parsedExcel,
+                    onParseItem = ::parseOverviewItem,
+                    onDismissParsed = {
+                        parsedExcel = null
+                        orderQuantities = emptyMap()
+                    },
+                    orderQuantities = orderQuantities,
+                    onQuantityChange = { index, quantity ->
+                        orderQuantities = orderQuantities + (index to quantity)
+                    }
+                )
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -87,16 +120,32 @@ class MainActivity : AppCompatActivity() {
         worker.shutdown()
     }
 
-    private fun authorizeAndFetch() {
-        val sender = senderInput.text?.toString()?.trim().orEmpty()
-        if (sender.isBlank()) {
-            Toast.makeText(this, "Enter a sender email first.", Toast.LENGTH_SHORT).show()
+    private fun loadOverview(configuredSenders: List<SenderEntity>) {
+        val senders = configuredSenders.map { it.email }
+        if (senders.isEmpty()) {
+            overviewResults = emptyList()
+            renderStatus(getString(R.string.overview_empty))
             return
         }
 
-        pendingSender = sender
-        setLoading(true)
+        pendingSenders = senders
         renderStatus("Requesting Gmail readonly access for the Google account on this device...")
+        authorizeThen { result -> consumeAuthorizationResult(result) }
+    }
+
+    private fun parseOverviewItem(sender: SenderOverview, parser: String) {
+        if (sender.status != SenderOverview.Status.FOUND || sender.messageId == null) {
+            return
+        }
+        parsedExcel = null
+        orderQuantities = emptyMap()
+        renderStatus("Requesting Gmail readonly access for the Google account on this device...")
+        authorizeThen { result -> consumeParseAuthorization(result, sender, parser) }
+    }
+
+    private fun authorizeThen(action: (AuthorizationResult) -> Unit) {
+        pendingAuthorizationAction = action
+        setIsLoading(true)
 
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope(GMAIL_READONLY_SCOPE)))
@@ -107,11 +156,14 @@ class MainActivity : AppCompatActivity() {
                 if (result.hasResolution()) {
                     launchResolution(result)
                 } else {
-                    consumeAuthorizationResult(result)
+                    val pending = pendingAuthorizationAction
+                    pendingAuthorizationAction = null
+                    pending?.invoke(result)
                 }
             }
             .addOnFailureListener { e ->
-                setLoading(false)
+                pendingAuthorizationAction = null
+                setIsLoading(false)
                 Log.w(TAG, "Authorization request failed", e)
                 renderStatus(
                     "Authorization request failed. Check that Google Play services, the OAuth consent screen, and the Android OAuth client are configured. ${e.localizedMessage.orEmpty()}"
@@ -122,7 +174,7 @@ class MainActivity : AppCompatActivity() {
     private fun launchResolution(result: AuthorizationResult) {
         val pendingIntent = result.pendingIntent
         if (pendingIntent == null) {
-            setLoading(false)
+            setIsLoading(false)
             renderStatus("Authorization requires user action, but Google did not provide a resolution intent.")
             return
         }
@@ -132,39 +184,44 @@ class MainActivity : AppCompatActivity() {
                 IntentSenderRequest.Builder(pendingIntent.intentSender).build()
             )
         } catch (e: IntentSender.SendIntentException) {
-            setLoading(false)
+            setIsLoading(false)
             renderStatus("Unable to launch the Google authorization UI: ${e.localizedMessage.orEmpty()}")
         }
     }
 
     private fun consumeAuthorizationResult(result: AuthorizationResult) {
-        val sender = pendingSender
+        val senders = pendingSenders
         val accessToken = result.accessToken
-        if (sender.isNullOrBlank()) {
-            setLoading(false)
-            renderStatus("Missing sender query. Enter the sender again and retry.")
+        if (senders.isEmpty()) {
+            setIsLoading(false)
+            renderStatus("Missing sender query. Choose a sender and retry.")
             return
         }
         if (accessToken.isNullOrBlank()) {
-            setLoading(false)
+            setIsLoading(false)
             renderStatus(
                 "Google completed authorization without returning an access token. This usually means the Android OAuth client or Gmail scope approval is not fully configured."
             )
             return
         }
 
-        renderStatus("Authorized. Searching Gmail for the newest message from $sender that has an attachment...")
+        val label = if (senders.size == 1) senders.first() else "${senders.size} senders"
+        renderStatus("Authorized. Loading latest emails for $label...")
         worker.execute {
             try {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
-                val resultData = gmailApiClient.findLatestMessageAndDownloadAttachment(sender, accessToken)
+                val results = gmailApiClient.loadOverview(senders, accessToken)
                 runOnUiThread {
-                    setLoading(false)
-                    renderLookupResult(resultData)
+                    setIsLoading(false)
+                    overviewResults = results
+                    renderStatus(
+                        results.count { it.status == SenderOverview.Status.FOUND }
+                            .let { found -> "Loaded $found email${if (found == 1) "" else "s"} with attachments." }
+                    )
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    setLoading(false)
+                    setIsLoading(false)
                     Log.w(TAG, "Gmail lookup failed", e)
                     renderStatus("Gmail request failed: ${e.localizedMessage.orEmpty()}")
                 }
@@ -172,46 +229,55 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderLookupResult(result: GmailLookupResult) {
-        val summary = buildString {
-            appendLine("Sender query: ${result.senderQuery}")
-            appendLine("Message id: ${result.messageId ?: "none"}")
-            appendLine("From: ${result.from ?: "unknown"}")
-            appendLine("Subject: ${result.subject ?: "unknown"}")
-            appendLine("Date: ${result.date ?: "unknown"}")
-            if (!result.snippet.isNullOrBlank()) {
-                appendLine("Snippet: ${result.snippet}")
-            }
-            appendLine()
-            when (result.outcome) {
-                GmailLookupResult.Outcome.NO_MESSAGES -> {
-                    append("No Gmail messages matched that sender.")
-                }
+    private fun consumeParseAuthorization(result: AuthorizationResult, sender: SenderOverview, parser: String) {
+        val accessToken = result.accessToken
+        if (accessToken.isNullOrBlank()) {
+            setIsLoading(false)
+            renderStatus(
+                "Google completed authorization without returning an access token. This usually means the Android OAuth client or Gmail scope approval is not fully configured."
+            )
+            return
+        }
 
-                GmailLookupResult.Outcome.NO_ATTACHMENTS -> {
-                    append("A matching message was found, but it had no downloadable attachment parts.")
+        renderStatus("Authorized. Downloading the attachment from ${sender.senderQuery}...")
+        worker.execute {
+            try {
+                val gmailApiClient = GmailApiClient(attachmentDirectory())
+                val file = gmailApiClient.downloadAttachmentForMessage(sender.messageId.orEmpty(), accessToken)
+                runOnUiThread {
+                    setIsLoading(false)
+                    if (file == null) {
+                        renderStatus("No downloadable attachment found for ${sender.senderQuery}.")
+                        return@runOnUiThread
+                    }
+                    val parsed = ExcelParser.parseFile(file, parser)
+                    if (parsed == null) {
+                        val prefix = ExcelParser.supplierPrefix(file.name)
+                        renderStatus(
+                            "Could not parse ${file.name}: no price-list parser for supplier \"${prefix ?: "unknown"}\"."
+                        )
+                        return@runOnUiThread
+                    }
+                    parsedExcel = parsed
+                    orderQuantities = emptyMap()
+                    renderStatus("Parsed ${parsed.rows.size} rows from ${file.name}.")
                 }
-
-                GmailLookupResult.Outcome.ATTACHMENT_DOWNLOADED -> {
-                    appendLine("Attachment downloaded.")
-                    appendLine("File name: ${result.attachmentName}")
-                    appendLine("Mime type: ${result.attachmentMimeType ?: "unknown"}")
-                    appendLine("Bytes: ${result.attachmentBytes ?: 0}")
-                    append("Saved to: ${result.attachmentFile?.absolutePath}")
+            } catch (e: Exception) {
+                runOnUiThread {
+                    setIsLoading(false)
+                    Log.w(TAG, "Attachment download or parse failed", e)
+                    renderStatus("Could not download or parse the attachment: ${e.localizedMessage.orEmpty()}")
                 }
             }
         }
-
-        renderStatus(summary)
     }
 
     private fun renderStatus(message: String) {
-        statusText.text = message
+        statusText = message
     }
 
-    private fun setLoading(loading: Boolean) {
-        fetchButton.isEnabled = !loading
-        fetchButton.text = if (loading) "Working..." else getString(R.string.gmail_fetch_button)
+    private fun setIsLoading(newValue: Boolean) {
+        isLoading = newValue
     }
 
     private fun attachmentDirectory(): File {
@@ -221,6 +287,5 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val TAG = "MainActivity"
         const val GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
-        const val DEFAULT_SENDER = "ostap.radkovskyy@gmail.com"
     }
 }

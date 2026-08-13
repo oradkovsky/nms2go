@@ -43,6 +43,41 @@ class GmailAttachmentUtilsTest {
     }
 
     @Test
+    fun firstExcelAttachment_prefersXlsWhenMultipleAttachments() {
+        val result = GmailAttachmentUtils.firstExcelAttachment(
+            sequenceOf(
+                GmailAttachmentPart("price.dbf", "application/x-dbf", "1", null, "attachment; filename=price.dbf"),
+                GmailAttachmentPart("price.xls", "application/vnd.ms-excel", "2", null, "attachment; filename=price.xls")
+            )
+        )
+
+        assertEquals("price.xls", result?.fileName)
+    }
+
+    @Test
+    fun firstExcelAttachment_matchesXlsx() {
+        val result = GmailAttachmentUtils.firstExcelAttachment(
+            sequenceOf(
+                GmailAttachmentPart("report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "3", null, "attachment; filename=report.xlsx")
+            )
+        )
+
+        assertEquals("report.xlsx", result?.fileName)
+    }
+
+    @Test
+    fun firstExcelAttachment_returnsNullWhenNoExcelAttachment() {
+        val result = GmailAttachmentUtils.firstExcelAttachment(
+            sequenceOf(
+                GmailAttachmentPart("price.dbf", "application/x-dbf", "1", null, "attachment; filename=price.dbf"),
+                GmailAttachmentPart("invoice.pdf", "application/pdf", "2", null, "attachment; filename=invoice.pdf")
+            )
+        )
+
+        assertNull(result)
+    }
+
+    @Test
     fun sanitizeFileName_replacesUnsupportedCharacters() {
         val sanitized = GmailAttachmentUtils.sanitizeFileName("quarterly report:Q3/2026?.pdf")
 

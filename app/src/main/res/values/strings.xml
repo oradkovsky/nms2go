@@ -1,8 +1,47 @@
 <resources>
     <string name="app_name">nms2</string>
-    <string name="gmail_sender_label">Sender to find</string>
+    <string name="menu_open">Open menu</string>
+    <string name="menu_overview">Overview</string>
+    <string name="menu_configuration">Configuration</string>
+    <string name="config_title">Configuration</string>
+    <string name="config_add_title">Add supplier</string>
+    <string name="config_company_label">Company name</string>
+    <string name="config_sender_label">Sender email</string>
+    <string name="config_receiver_label">Recipient email (optional)</string>
+    <string name="config_parser_label">Excel parser</string>
+    <string name="config_parser_auto">Auto (by file name)</string>
+    <string name="config_save_button">Save</string>
+    <string name="config_edit_title">Edit supplier</string>
+    <string name="config_row_sender">Sender</string>
+    <string name="config_row_recipient">Recipient</string>
+    <string name="overview_refresh">Refresh</string>
+    <string name="overview_intro">Latest email with an attachment for each configured sender.</string>
+    <string name="overview_empty">No senders configured yet. Add one in Configuration.</string>
+    <string name="overview_loading_hint">Loading latest emails…</string>
+    <string name="overview_no_subject">(no subject)</string>
+    <string name="overview_no_attachments">No email with attachments found.</string>
+    <string name="overview_no_messages">No messages from this sender.</string>
+    <string name="overview_tap_to_parse">Tap to download and parse the price list</string>
+    <string name="parsed_title">Compare &amp; Order</string>
+    <string name="back">Back</string>
+    <string name="parsed_summary">%1$s · %2$s · %3$d rows</string>
+    <string name="parsed_empty">No rows were found in this file.</string>
+    <string name="parsed_filter_hint">Filter by name</string>
+    <string name="parsed_page_info">%1$d results</string>
+    <string name="parsed_page_of">Page %1$d of %2$d</string>
+    <string name="parsed_prev">Prev</string>
+    <string name="parsed_next">Next</string>
+    <string name="parsed_close">Close</string>
+    <string name="parsed_qty_hint">0 = not in order, 1+ = order quantity</string>
+    <string name="parsed_qty_add">Increase quantity</string>
+    <string name="parsed_qty_remove">Decrease quantity</string>
+    <string name="parsed_not_in_order">Not in order</string>
+    <string name="config_add_button">Add</string>
+    <string name="config_remove_button">Remove</string>
+    <string name="config_empty">No senders configured yet. Add one above.</string>
     <string name="gmail_fetch_button">Find latest attachment</string>
-    <string name="gmail_status_idle">Enter a sender email and tap the button to authorize Gmail access.</string>
+    <string name="gmail_working_label">Working…</string>
+    <string name="gmail_status_idle">Choose a sender below and tap the button to authorize Gmail access.</string>
     <string name="gmail_intro">
         Sample Gmail flow:
         1. requests readonly Gmail access for the device Google account,
