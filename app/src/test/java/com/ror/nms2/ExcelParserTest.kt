@@ -50,6 +50,24 @@ class ExcelParserTest {
     }
 
     @Test
+    fun parseFile_guessesParserFromContentWhenFileNameUnknown() {
+        val file = workbookFile("price.xls") { workbook ->
+            val sheet = workbook.createSheet()
+            val rowA = sheet.createRow(1)
+            rowA.createCell(0).setCellValue("Аспірин")
+            rowA.createCell(1).setCellValue("Bayer")
+            rowA.createCell(3).setCellValue(12.0)
+            rowA.createCell(5).setCellValue("101")
+            rowA.createCell(6).setCellValue("Y")
+        }
+
+        val parsed = ExcelParser.parseFile(file)
+        assertNotNull(parsed)
+        assertEquals(1, parsed!!.rows.size)
+        assertEquals("Аспірин", parsed.rows[0].article)
+    }
+
+    @Test
     fun parserOptions_containsAllSuppliers() {
         val options = ExcelParser.parserOptions()
         assertEquals(10, options.size)

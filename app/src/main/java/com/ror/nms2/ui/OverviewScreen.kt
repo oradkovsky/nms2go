@@ -63,7 +63,7 @@ fun OverviewScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            OverviewList(results = overviewResults, onParseItem = onParseItem)
+            OverviewList(senders = senders, results = overviewResults, onParseItem = onParseItem)
         }
 
         Spacer(Modifier.height(20.dp))
@@ -78,6 +78,7 @@ fun OverviewScreen(
 
 @Composable
 private fun OverviewList(
+    senders: List<SenderEntity>,
     results: List<SenderOverview>,
     onParseItem: (SenderOverview) -> Unit
 ) {
@@ -92,7 +93,8 @@ private fun OverviewList(
 
     LazyColumn {
         items(results, key = { it.senderQuery }) { result ->
-            OverviewRow(result = result, onParseItem = onParseItem)
+            val companyName = senders.firstOrNull { it.email == result.senderQuery }?.companyName
+            OverviewRow(result = result, companyName = companyName, onParseItem = onParseItem)
         }
     }
 }
@@ -100,6 +102,7 @@ private fun OverviewList(
 @Composable
 private fun OverviewRow(
     result: SenderOverview,
+    companyName: String?,
     onParseItem: (SenderOverview) -> Unit
 ) {
     val onClick: (() -> Unit)? = if (result.status == SenderOverview.Status.FOUND) {
@@ -115,23 +118,41 @@ private fun OverviewRow(
             onClick = onClick,
             modifier = cardModifier
         ) {
-            OverviewRowContent(result)
+            OverviewRowContent(result, companyName)
         }
     } else {
         OutlinedCard(modifier = cardModifier) {
-            OverviewRowContent(result)
+            OverviewRowContent(result, companyName)
         }
     }
 }
 
 @Composable
-private fun OverviewRowContent(result: SenderOverview) {
+private fun OverviewRowContent(result: SenderOverview, companyName: String?) {
     Column(modifier = Modifier.padding(16.dp)) {
-        Text(
-            text = result.senderQuery,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (companyName != null) {
+            Text(
+                text = companyName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = result.senderQuery,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            Text(
+                text = result.senderQuery,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(Modifier.height(4.dp))
         when (result.status) {
             SenderOverview.Status.FOUND -> {

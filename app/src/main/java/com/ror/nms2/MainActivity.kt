@@ -17,13 +17,27 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
+import com.ror.nms2.data.AppDatabase
+import com.ror.nms2.data.OrderItemEntity
+import com.ror.nms2.data.OrderStatus
 import com.ror.nms2.data.SenderEntity
+import com.ror.nms2.data.SentOrderEntity
 import com.ror.nms2.ui.Nms2App
 import com.ror.nms2.ui.SenderViewModel
 import com.ror.nms2.ui.theme.Nms2Theme
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlinx.coroutines.runBlocking
+
+data class OrderItem(
+    val overview: SenderOverview,
+    val parser: String,
+    val sender: SenderEntity?
+)
 
 class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
@@ -82,6 +96,7 @@ class MainActivity : ComponentActivity() {
     private var overviewResults by mutableStateOf<List<SenderOverview>>(emptyList())
     private var parsedExcel by mutableStateOf<ParsedExcel?>(null)
     private var orderQuantities by mutableStateOf<Map<Int, Int>>(emptyMap())
+    private var orderSentStamp by mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,6 +105,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val senderViewModel: SenderViewModel = viewModel()
             val senders by senderViewModel.senders.collectAsState()
+            val orders by senderViewModel.orders.collectAsState()
             Nms2Theme {
                 Nms2App(
                     senders = senders,
@@ -101,7 +117,13 @@ class MainActivity : ComponentActivity() {
                     overviewResults = overviewResults,
                     onLoad = { loadOverview(senders) },
                     parsedExcel = parsedExcel,
-                    onParseItem = ::parseOverviewItem,
+                    onParseItem = { _, _ -> orderOverview(orderItemsFor(senders)) },
+                    onOrder = { items -> orderOverview(items) },
+                    onSendOrders = {
+                    sendOrders(senders) {
+                        orderSentStamp = orderSentStamp + 1
+                    }
+                },
                     onDismissParsed = {
                         parsedExcel = null
                         orderQuantities = emptyMap()
@@ -109,7 +131,9 @@ class MainActivity : ComponentActivity() {
                     orderQuantities = orderQuantities,
                     onQuantityChange = { index, quantity ->
                         orderQuantities = orderQuantities + (index to quantity)
-                    }
+                    },
+                    orders = orders,
+                    orderSentStamp = orderSentStamp
                 )
             }
         }
@@ -133,22 +157,17 @@ class MainActivity : ComponentActivity() {
         authorizeThen { result -> consumeAuthorizationResult(result) }
     }
 
-    private fun parseOverviewItem(sender: SenderOverview, parser: String) {
-        if (sender.status != SenderOverview.Status.FOUND || sender.messageId == null) {
-            return
-        }
-        parsedExcel = null
-        orderQuantities = emptyMap()
-        renderStatus("Requesting Gmail readonly access for the Google account on this device...")
-        authorizeThen { result -> consumeParseAuthorization(result, sender, parser) }
-    }
-
     private fun authorizeThen(action: (AuthorizationResult) -> Unit) {
         pendingAuthorizationAction = action
         setIsLoading(true)
 
         val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(GMAIL_READONLY_SCOPE)))
+            .setRequestedScopes(
+                listOf(
+                    Scope(GMAIL_READONLY_SCOPE),
+                    Scope(GMAIL_SEND_SCOPE)
+                )
+            )
             .build()
 
         authorizationClient.authorize(request)
@@ -229,7 +248,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun consumeParseAuthorization(result: AuthorizationResult, sender: SenderOverview, parser: String) {
+    private fun orderItemsFor(senders: List<SenderEntity>): List<OrderItem> {
+        return overviewResults
+            .filter {
+                it.status == SenderOverview.Status.FOUND && it.messageId != null
+            }
+            .map { overview ->
+                val sender = senders.firstOrNull { it.email == overview.senderQuery }
+                OrderItem(overview, sender?.parser.orEmpty(), sender)
+            }
+    }
+
+    private fun orderOverview(items: List<OrderItem>) {
+        if (items.isEmpty()) {
+            renderStatus(getString(R.string.order_empty))
+            return
+        }
+        parsedExcel = null
+        orderQuantities = emptyMap()
+        renderStatus("Requesting Gmail access...")
+        authorizeThen { result -> consumeOrderAuthorization(result, items) }
+    }
+
+    private fun consumeOrderAuthorization(
+        result: AuthorizationResult,
+        items: List<OrderItem>
+    ) {
         val accessToken = result.accessToken
         if (accessToken.isNullOrBlank()) {
             setIsLoading(false)
@@ -239,37 +283,241 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        renderStatus("Authorized. Downloading the attachment from ${sender.senderQuery}...")
+        renderStatus("Authorized. Downloading and parsing ${items.size} price list(s)...")
         worker.execute {
             try {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
-                val file = gmailApiClient.downloadAttachmentForMessage(sender.messageId.orEmpty(), accessToken)
+                val allRows = mutableListOf<ExcelRow>()
+                val suppliers = linkedSetOf<String>()
+                val skipped = mutableListOf<String>()
+                for (item in items) {
+                    val file = gmailApiClient.downloadAttachmentForMessage(
+                        item.overview.messageId.orEmpty(),
+                        accessToken
+                    )
+                    if (file == null) {
+                        skipped += item.overview.senderQuery
+                        continue
+                    }
+                    val parsed = ExcelParser.parseFile(file, item.parser)
+                    if (parsed == null) {
+                        skipped += item.overview.senderQuery
+                        continue
+                    }
+                    val receiver = item.sender?.receiverEmail.orEmpty()
+                    val company = item.sender?.companyName.orEmpty()
+                    allRows += parsed.rows.map { it.copy(receiver = receiver, company = company) }
+                    suppliers += parsed.supplier
+                }
                 runOnUiThread {
                     setIsLoading(false)
-                    if (file == null) {
-                        renderStatus("No downloadable attachment found for ${sender.senderQuery}.")
-                        return@runOnUiThread
-                    }
-                    val parsed = ExcelParser.parseFile(file, parser)
-                    if (parsed == null) {
-                        val prefix = ExcelParser.supplierPrefix(file.name)
+                    if (allRows.isEmpty()) {
                         renderStatus(
-                            "Could not parse ${file.name}: no price-list parser for supplier \"${prefix ?: "unknown"}\"."
+                            "Could not download or parse any price list from the configured senders."
                         )
                         return@runOnUiThread
                     }
-                    parsedExcel = parsed
+                    val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
+                    parsedExcel = ParsedExcel(
+                        supplier = suppliers.joinToString(", "),
+                        dateAsString = dateAsString,
+                        rows = allRows
+                    )
                     orderQuantities = emptyMap()
-                    renderStatus("Parsed ${parsed.rows.size} rows from ${file.name}.")
+                    val skipNote = if (skipped.isEmpty()) {
+                        ""
+                    } else {
+                        " Skipped ${skipped.size} (${skipped.joinToString(", ")}): no parsable price list."
+                    }
+                    renderStatus("Parsed ${allRows.size} rows across ${suppliers.size} supplier(s).$skipNote")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     setIsLoading(false)
-                    Log.w(TAG, "Attachment download or parse failed", e)
-                    renderStatus("Could not download or parse the attachment: ${e.localizedMessage.orEmpty()}")
+                    Log.w(TAG, "Order download or parse failed", e)
+                    renderStatus("Could not download or parse attachments: ${e.localizedMessage.orEmpty()}")
                 }
             }
         }
+    }
+
+    private fun sendOrders(senders: List<SenderEntity>, onSent: () -> Unit) {
+        val parsed = parsedExcel ?: return
+        val chosen = parsed.rows.withIndex()
+            .filter { (index, _) -> (orderQuantities[index] ?: 0) > 0 }
+        if (chosen.isEmpty()) {
+            renderStatus("No items chosen yet. Use the +/− buttons in the price list to pick items.")
+            return
+        }
+        renderStatus("Requesting Gmail access to send order emails...")
+        authorizeThen { result -> consumeSendAuthorization(result, chosen, senders, onSent) }
+    }
+
+    private fun consumeSendAuthorization(
+        result: AuthorizationResult,
+        chosen: List<IndexedValue<ExcelRow>>,
+        senders: List<SenderEntity>,
+        onSent: () -> Unit
+    ) {
+        val accessToken = result.accessToken
+        if (accessToken.isNullOrBlank()) {
+            setIsLoading(false)
+            renderStatus(
+                "Google completed authorization without returning an access token. This usually means the Android OAuth client or Gmail scope approval is not fully configured."
+            )
+            return
+        }
+
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+        val groups = chosen.groupBy { entry ->
+            entry.value.receiver to entry.value.company
+        }
+        worker.execute {
+            try {
+                val gmailApiClient = GmailApiClient(attachmentDirectory())
+                val sent = mutableListOf<String>()
+                val errors = mutableListOf<String>()
+                for ((key, items) in groups) {
+                    val receiver = key.first
+                    val company = key.second
+                    val name = company.ifBlank { items.first().value.counteragent }
+                    val senderEmail = senders
+                        .firstOrNull { it.receiverEmail == receiver }
+                        ?.email.orEmpty()
+                    val subject = "Order $name $timestamp"
+                    if (receiver.isBlank()) {
+                        errors += "$name: no receiver configured"
+                        recordOrder(
+                            company = name,
+                            senderEmail = senderEmail,
+                            receiver = receiver,
+                            subject = subject,
+                            status = OrderStatus.FAILED,
+                            error = "no receiver configured",
+                            items = items
+                        )
+                        continue
+                    }
+                    try {
+                        gmailApiClient.sendMessage(receiver, subject, buildOrderTableHtml(items), accessToken)
+                        sent += name
+                        recordOrder(
+                            company = name,
+                            senderEmail = senderEmail,
+                            receiver = receiver,
+                            subject = subject,
+                            status = OrderStatus.SENT,
+                            error = null,
+                            items = items
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Order email to $receiver failed", e)
+                        errors += "$name: ${e.localizedMessage.orEmpty()}"
+                        recordOrder(
+                            company = name,
+                            senderEmail = senderEmail,
+                            receiver = receiver,
+                            subject = subject,
+                            status = OrderStatus.FAILED,
+                            error = e.localizedMessage.orEmpty(),
+                            items = items
+                        )
+                    }
+                }
+                runOnUiThread {
+                    setIsLoading(false)
+                    val sentNote = if (sent.isEmpty()) {
+                        ""
+                    } else {
+                        " Sent ${sent.size} order email(s) (${sent.joinToString(", ")})."
+                    }
+                    val errorNote = if (errors.isEmpty()) {
+                        ""
+                    } else {
+                        " Failed: ${errors.joinToString("; ")}."
+                    }
+                    renderStatus(sentNote + errorNote)
+                    if (sent.isNotEmpty()) {
+                        onSent()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    setIsLoading(false)
+                    Log.w(TAG, "Order sending failed", e)
+                    renderStatus("Could not send orders: ${e.localizedMessage.orEmpty()}")
+                }
+            }
+        }
+    }
+
+    private fun recordOrder(
+        company: String,
+        senderEmail: String,
+        receiver: String,
+        subject: String,
+        status: String,
+        error: String?,
+        items: List<IndexedValue<ExcelRow>>
+    ) {
+        runBlocking {
+            try {
+                val orderDao = AppDatabase.getInstance(this@MainActivity).orderDao()
+                val orderId = orderDao.insertOrder(
+                    SentOrderEntity(
+                        sentAt = System.currentTimeMillis(),
+                        company = company,
+                        senderEmail = senderEmail,
+                        receiverEmail = receiver,
+                        subject = subject,
+                        status = status,
+                        error = error
+                    )
+                )
+                orderDao.insertOrderItems(
+                    items.map { (index, row) ->
+                        OrderItemEntity(
+                            orderId = orderId,
+                            code = row.code,
+                            name = row.article,
+                            price = row.price,
+                            quantity = orderQuantities[index] ?: 0
+                        )
+                    }
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not record order history", e)
+            }
+        }
+    }
+
+    private fun buildOrderTableHtml(items: List<IndexedValue<ExcelRow>>): String {
+        val rowsHtml = items.joinToString("\n") { (index, row) ->
+            val code = htmlEscape(row.code)
+            val name = htmlEscape(row.article)
+            val price = row.price?.let { String.format(Locale.US, "%.2f", it) }.orEmpty()
+            val qty = (orderQuantities[index] ?: 0).toString()
+            "            <tr><td>$code</td><td>$name</td><td>$price</td><td>$qty</td></tr>"
+        }
+        return """
+            <html>
+            <body>
+                <table border="1" cellspacing="0" cellpadding="6">
+                    <tr><th>Code</th><th>Name</th><th>Price</th><th>Qty</th></tr>
+        $rowsHtml
+                </table>
+            </body>
+            </html>
+        """.trimIndent()
+    }
+
+    private fun htmlEscape(value: String): String {
+        return value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;")
     }
 
     private fun renderStatus(message: String) {
@@ -287,5 +535,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val TAG = "MainActivity"
         const val GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+        const val GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
     }
 }

@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ror.nms2.data.AppDatabase
 import com.ror.nms2.data.SenderEntity
+import com.ror.nms2.data.SentOrderWithItems
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -12,9 +14,15 @@ import kotlinx.coroutines.launch
 
 class SenderViewModel(application: Application) : AndroidViewModel(application) {
     private val senderDao = AppDatabase.getInstance(application).senderDao()
+    private val orderDao = AppDatabase.getInstance(application).orderDao()
 
     val senders: StateFlow<List<SenderEntity>> = senderDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val orders: StateFlow<List<SentOrderWithItems>> = orderDao.observeAllOrders()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun order(id: Long): Flow<SentOrderWithItems?> = orderDao.observeOrder(id)
 
     fun addSender(companyName: String, email: String, receiverEmail: String, parser: String) {
         val company = companyName.trim()

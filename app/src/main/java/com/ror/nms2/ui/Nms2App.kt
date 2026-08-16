@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,10 +32,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.ror.nms2.OrderItem
 import com.ror.nms2.R
 import com.ror.nms2.ParsedExcel
 import com.ror.nms2.SenderOverview
 import com.ror.nms2.data.SenderEntity
+import com.ror.nms2.data.SentOrderWithItems
 import kotlinx.coroutines.launch
 
 object Destinations {
@@ -42,6 +45,9 @@ object Destinations {
     const val CONFIG = "config"
     const val CONFIG_DETAIL = "config_detail/{senderId}"
     const val PARSED = "parsed"
+    const val REVIEW = "review"
+    const val ORDERS = "orders"
+    const val ORDER_DETAIL = "order_detail/{orderId}"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,10 +62,14 @@ fun Nms2App(
     overviewResults: List<SenderOverview>,
     onLoad: () -> Unit,
     onParseItem: (SenderOverview, String) -> Unit,
+    onOrder: (List<OrderItem>) -> Unit,
+    onSendOrders: () -> Unit,
     parsedExcel: ParsedExcel?,
     onDismissParsed: () -> Unit,
     orderQuantities: Map<Int, Int>,
-    onQuantityChange: (index: Int, quantity: Int) -> Unit
+    onQuantityChange: (index: Int, quantity: Int) -> Unit,
+    orders: List<SentOrderWithItems>,
+    orderSentStamp: Int
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -80,6 +90,12 @@ fun Nms2App(
     val backToOverview: () -> Unit = {
         onDismissParsed()
         navController.popBackStack(Destinations.OVERVIEW, inclusive = false)
+    }
+
+    LaunchedEffect(orderSentStamp) {
+        if (orderSentStamp > 0 && currentRoute == Destinations.REVIEW) {
+            backToOverview()
+        }
     }
 
     ModalNavigationDrawer(
@@ -116,6 +132,21 @@ fun Nms2App(
                     },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) }
                 )
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.menu_orders)) },
+                    selected = currentRoute == Destinations.ORDERS,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate(Destinations.ORDERS) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    icon = { Icon(Icons.Filled.ShoppingCart, contentDescription = null) }
+                )
             }
         }
     ) {
@@ -135,13 +166,21 @@ fun Nms2App(
                                     }
                                 currentRoute == Destinations.PARSED ->
                                     stringResource(R.string.parsed_title)
+                                currentRoute == Destinations.REVIEW ->
+                                    stringResource(R.string.review_title)
+                                currentRoute == Destinations.ORDERS ->
+                                    stringResource(R.string.orders_title)
+                                currentRoute == Destinations.ORDER_DETAIL ->
+                                    stringResource(R.string.order_detail_title)
                                 else -> stringResource(R.string.menu_overview)
                             }
                         )
                     },
                     navigationIcon = {
                         if (currentRoute == Destinations.PARSED ||
-                            currentRoute == Destinations.CONFIG_DETAIL
+                            currentRoute == Destinations.CONFIG_DETAIL ||
+                            currentRoute == Destinations.REVIEW ||
+                            currentRoute == Destinations.ORDER_DETAIL
                         ) {
                             IconButton(onClick = { navController.popBackStack() }) {
                                 Icon(
@@ -159,7 +198,51 @@ fun Nms2App(
                         }
                     },
                     actions = {
+                        if (currentRoute == Destinations.PARSED) {
+                            IconButton(
+                                onClick = {
+                                    navController.navigate(Destinations.REVIEW) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                enabled = orderQuantities.any { it.value > 0 }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ShoppingCart,
+                                    contentDescription = stringResource(R.string.review_title)
+                                )
+                            }
+                        }
                         if (currentRoute == Destinations.OVERVIEW) {
+                            IconButton(
+                                onClick = {
+                                    onOrder(
+                                        overviewResults
+                                            .filter {
+                                                it.status == SenderOverview.Status.FOUND &&
+                                                    it.messageId != null
+                                            }
+                                            .map { overview ->
+                                                val sender = senders.firstOrNull { s ->
+                                                    s.email == overview.senderQuery
+                                                }
+                                                OrderItem(
+                                                    overview = overview,
+                                                    parser = sender?.parser.orEmpty(),
+                                                    sender = sender
+                                                )
+                                            }
+                                    )
+                                },
+                                enabled = overviewResults.any {
+                                    it.status == SenderOverview.Status.FOUND
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ShoppingCart,
+                                    contentDescription = stringResource(R.string.overview_order)
+                                )
+                            }
                             IconButton(
                                 onClick = onLoad,
                                 enabled = !loading
@@ -227,6 +310,38 @@ fun Nms2App(
                             onBack = backToOverview
                         )
                     }
+                }
+                composable(Destinations.REVIEW) {
+                    parsedExcel?.let { parsed ->
+                        ReviewScreen(
+                            parsed = parsed,
+                            quantities = orderQuantities,
+                            onQuantityChange = onQuantityChange,
+                            onOrder = onSendOrders,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
+                composable(Destinations.ORDERS) {
+                    OrdersHistoryScreen(
+                        orders = orders,
+                        onOrderClick = { orderId ->
+                            navController.navigate(
+                                Destinations.ORDER_DETAIL.replace("{orderId}", "$orderId")
+                            )
+                        }
+                    )
+                }
+                composable(
+                    route = Destinations.ORDER_DETAIL,
+                    arguments = listOf(navArgument("orderId") { type = NavType.LongType })
+                ) { entry ->
+                    val orderId = entry.arguments?.getLong("orderId") ?: -1L
+                    OrderDetailScreen(
+                        orders = orders,
+                        orderId = orderId,
+                        onBack = { navController.popBackStack() }
+                    )
                 }
             }
         }

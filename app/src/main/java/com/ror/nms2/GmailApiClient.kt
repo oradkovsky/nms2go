@@ -256,6 +256,20 @@ class GmailApiClient(private val outputDirectory: File) {
         }
     }
 
+    fun sendMessage(to: String, subject: String, htmlBody: String, accessToken: String) {
+        val raw = buildString {
+            append("To: ").append(to).append("\r\n")
+            append("Subject: ").append(subject).append("\r\n")
+            append("MIME-Version: 1.0\r\n")
+            append("Content-Type: text/html; charset=UTF-8\r\n")
+            append("\r\n")
+            append(htmlBody)
+        }
+        val payload = JSONObject()
+            .put("raw", GmailAttachmentUtils.encodeBase64Url(raw.toByteArray(StandardCharsets.UTF_8)))
+        postJson("/gmail/v1/users/me/messages/send", payload, accessToken)
+    }
+
     private fun getJson(path: String, accessToken: String): JSONObject {
         val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -266,6 +280,33 @@ class GmailApiClient(private val outputDirectory: File) {
         }
 
         return connection.useJsonResponse()
+    }
+
+    private fun postJson(path: String, payload: JSONObject, accessToken: String) {
+        val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Accept", "application/json")
+            connectTimeout = 15_000
+            readTimeout = 15_000
+        }
+        try {
+            connection.outputStream.use { stream ->
+                stream.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
+            }
+            val status = connection.responseCode
+            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                .orEmpty()
+            if (status !in 200..299) {
+                throw IOException("Gmail API request failed with HTTP $status: $body")
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun flattenAttachments(part: JSONObject): Sequence<GmailAttachmentPart> = sequence {

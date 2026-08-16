@@ -19,7 +19,9 @@ data class ExcelRow(
     val vendor: String,
     val price: Double?,
     val vat: String,
-    val code: String
+    val code: String,
+    val receiver: String = "",
+    val company: String = ""
 )
 
 data class ParsedExcel(
@@ -61,11 +63,23 @@ object ExcelParser {
     }
 
     fun parseFile(file: File, parserPrefix: String? = null): ParsedExcel? {
-        val prefix = parserPrefix?.takeIf { it.isNotBlank() } ?: supplierPrefix(file.name) ?: return null
+        val prefix = parserPrefix?.takeIf { it.isNotBlank() } ?: supplierPrefix(file.name)
+        return parseWithPrefix(file, prefix) ?: guessParser(file)
+    }
+
+    private fun parseWithPrefix(file: File, prefix: String?): ParsedExcel? {
+        if (prefix == null) return null
         val supplier = supplierLabel(prefix) ?: return null
         val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
+        return parseWithAccess(readSheet(file), prefix, supplier, dateAsString)
+    }
 
-        val access: SheetAccess = readSheet(file)
+    private fun parseWithAccess(
+        access: SheetAccess,
+        prefix: String,
+        supplier: String,
+        dateAsString: String
+    ): ParsedExcel {
         val rows = when (prefix) {
             "alba" -> alba(access, supplier, dateAsString)
             "badm" -> badm(access, supplier, dateAsString)
@@ -80,6 +94,18 @@ object ExcelParser {
             else -> emptyList()
         }
         return ParsedExcel(supplier, dateAsString, rows)
+    }
+
+    private fun guessParser(file: File): ParsedExcel? {
+        val access = readSheet(file)
+        val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
+        return parserOptions()
+            .mapNotNull { (prefix, _) ->
+                val supplier = supplierLabel(prefix) ?: return@mapNotNull null
+                parseWithAccess(access, prefix, supplier, dateAsString)
+            }
+            .maxByOrNull { it.rows.size }
+            ?.takeIf { it.rows.isNotEmpty() }
     }
 
     private fun readSheet(file: File): SheetAccess {

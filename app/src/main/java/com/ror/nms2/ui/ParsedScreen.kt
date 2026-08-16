@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ror.nms2.ExcelRow
 import com.ror.nms2.ParsedExcel
@@ -51,12 +52,19 @@ fun ParsedScreen(
     var query by remember { mutableStateOf("") }
     var page by remember { mutableIntStateOf(0) }
 
-    val filteredWithIndex = remember(parsed.rows, query) {
-        val q = query.trim()
-        parsed.rows.withIndex().filter { (_, row) ->
-            q.isEmpty() || row.article.contains(q, ignoreCase = true)
+val filteredWithIndex = remember(parsed.rows, query) {
+            val tokens = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            parsed.rows.withIndex()
+                .filter { (_, row) ->
+                    tokens.isEmpty() || tokens.all { token ->
+                        row.article.contains(token, ignoreCase = true)
+                    }
+                }
+                .sortedWith(
+                    compareBy<IndexedValue<ExcelRow>> { it.value.price ?: Double.MAX_VALUE }
+                        .thenBy { it.value.counteragent.lowercase() }
+                )
         }
-    }
     val totalPages = maxOf((filteredWithIndex.size + PAGE_SIZE - 1) / PAGE_SIZE, 1)
     val safePage = page.coerceIn(0, totalPages - 1)
     val pageItems = filteredWithIndex.drop(safePage * PAGE_SIZE).take(PAGE_SIZE)
@@ -148,7 +156,7 @@ fun ParsedScreen(
 }
 
 @Composable
-private fun ParsedRowView(
+internal fun ParsedRowView(
     row: ExcelRow,
     quantity: Int,
     onQuantityChange: (Int) -> Unit
@@ -159,6 +167,16 @@ private fun ParsedRowView(
             .padding(bottom = 8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
+            if (row.counteragent.isNotBlank()) {
+                Text(
+                    text = row.counteragent,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+            }
             Text(
                 text = row.article,
                 style = MaterialTheme.typography.titleSmall,

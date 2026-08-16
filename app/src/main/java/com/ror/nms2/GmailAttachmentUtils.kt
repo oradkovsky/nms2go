@@ -56,4 +56,8 @@ object GmailAttachmentUtils {
         val normalized = data + "=".repeat(padding)
         return Base64.getUrlDecoder().decode(normalized)
     }
+
+    fun encodeBase64Url(data: ByteArray): String {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(data)
+    }
 }
