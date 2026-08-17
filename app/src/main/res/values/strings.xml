@@ -107,4 +107,8 @@
     <string name="order_subject">Order %1$s %2$s</string>
     <string name="order_errors_prefix"> Failed: %1$s.</string>
     <string name="order_no_receiver">no receiver configured</string>
+    <string name="order_email_col_code">Code</string>
+    <string name="order_email_col_name">Name</string>
+    <string name="order_email_col_price">Price</string>
+    <string name="order_email_col_qty">Qty</string>
 </resources>

@@ -509,7 +509,7 @@ class MainActivity : ComponentActivity() {
             <html>
             <body>
                 <table border="1" cellspacing="0" cellpadding="6">
-                    <tr><th>Code</th><th>Name</th><th>Price</th><th>Qty</th></tr>
+                    <tr><th>${getString(R.string.order_email_col_code)}</th><th>${getString(R.string.order_email_col_name)}</th><th>${getString(R.string.order_email_col_price)}</th><th>${getString(R.string.order_email_col_qty)}</th></tr>
         $rowsHtml
                 </table>
             </body>
