@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
             pendingAuthorizationAction = null
             setIsLoading(false)
             renderStatus(
-                "Google authorization UI could not be launched: ${sendIntentException.localizedMessage.orEmpty()}"
+                getString(R.string.auth_ui_launch_failed, sendIntentException.localizedMessage.orEmpty())
             )
             return@registerForActivityResult
         }
@@ -65,9 +66,7 @@ class MainActivity : ComponentActivity() {
         if (result.data == null) {
             pendingAuthorizationAction = null
             setIsLoading(false)
-            renderStatus(
-                "Google returned no authorization data. If you dismissed the consent screen, this is a real cancel. Otherwise, check the OAuth consent screen and test-user setup."
-            )
+            renderStatus(getString(R.string.auth_no_data))
             return@registerForActivityResult
         }
 
@@ -82,12 +81,12 @@ class MainActivity : ComponentActivity() {
             setIsLoading(false)
             Log.w(TAG, "Authorization result parsing failed", e)
             val baseMessage = when (e.statusCode) {
-                16 -> "Authorization was cancelled or no Google account was selected."
-                10 -> "OAuth client configuration is invalid for this app signing key or package name."
-                7 -> "Network error while finishing Google authorization."
-                else -> "Authorization failed."
+                16 -> getString(R.string.auth_cancelled)
+                10 -> getString(R.string.auth_oauth_invalid)
+                7 -> getString(R.string.auth_network_error)
+                else -> getString(R.string.auth_failed)
             }
-            renderStatus("$baseMessage Status ${e.statusCode}. ${e.localizedMessage.orEmpty()}")
+            renderStatus(getString(R.string.auth_failed_status, baseMessage, e.statusCode, e.localizedMessage.orEmpty()))
         }
     }
 
@@ -97,9 +96,18 @@ class MainActivity : ComponentActivity() {
     private var parsedExcel by mutableStateOf<ParsedExcel?>(null)
     private var orderQuantities by mutableStateOf<Map<Int, Int>>(emptyMap())
     private var orderSentStamp by mutableStateOf(0)
+    private var sendingOrders by mutableStateOf(false)
+    private var orderSendError by mutableStateOf<String?>(null)
+
+    private fun failSend(message: String) {
+        sendingOrders = false
+        orderSendError = message
+        setIsLoading(false)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         statusText = getString(R.string.gmail_status_idle)
 
         setContent {
@@ -133,7 +141,9 @@ class MainActivity : ComponentActivity() {
                         orderQuantities = orderQuantities + (index to quantity)
                     },
                     orders = orders,
-                    orderSentStamp = orderSentStamp
+                    orderSentStamp = orderSentStamp,
+                    sendingOrders = sendingOrders,
+                    orderSendError = orderSendError
                 )
             }
         }
@@ -153,8 +163,17 @@ class MainActivity : ComponentActivity() {
         }
 
         pendingSenders = senders
-        renderStatus("Requesting Gmail readonly access for the Google account on this device...")
+        renderStatus(getString(R.string.gmail_requesting_readonly))
         authorizeThen { result -> consumeAuthorizationResult(result) }
+    }
+
+    private fun failOrStop(message: String) {
+        if (sendingOrders) {
+            failSend(message)
+        } else {
+            setIsLoading(false)
+        }
+        renderStatus(message)
     }
 
     private fun authorizeThen(action: (AuthorizationResult) -> Unit) {
@@ -182,10 +201,9 @@ class MainActivity : ComponentActivity() {
             }
             .addOnFailureListener { e ->
                 pendingAuthorizationAction = null
-                setIsLoading(false)
                 Log.w(TAG, "Authorization request failed", e)
-                renderStatus(
-                    "Authorization request failed. Check that Google Play services, the OAuth consent screen, and the Android OAuth client are configured. ${e.localizedMessage.orEmpty()}"
+                failOrStop(
+                    getString(R.string.auth_request_failed, e.localizedMessage.orEmpty())
                 )
             }
     }
@@ -193,8 +211,7 @@ class MainActivity : ComponentActivity() {
     private fun launchResolution(result: AuthorizationResult) {
         val pendingIntent = result.pendingIntent
         if (pendingIntent == null) {
-            setIsLoading(false)
-            renderStatus("Authorization requires user action, but Google did not provide a resolution intent.")
+            failOrStop(getString(R.string.auth_no_resolution))
             return
         }
 
@@ -203,8 +220,7 @@ class MainActivity : ComponentActivity() {
                 IntentSenderRequest.Builder(pendingIntent.intentSender).build()
             )
         } catch (e: IntentSender.SendIntentException) {
-            setIsLoading(false)
-            renderStatus("Unable to launch the Google authorization UI: ${e.localizedMessage.orEmpty()}")
+            failOrStop(getString(R.string.auth_ui_launch_failed, e.localizedMessage.orEmpty()))
         }
     }
 
@@ -213,19 +229,17 @@ class MainActivity : ComponentActivity() {
         val accessToken = result.accessToken
         if (senders.isEmpty()) {
             setIsLoading(false)
-            renderStatus("Missing sender query. Choose a sender and retry.")
+            renderStatus(getString(R.string.gmail_missing_sender))
             return
         }
         if (accessToken.isNullOrBlank()) {
             setIsLoading(false)
-            renderStatus(
-                "Google completed authorization without returning an access token. This usually means the Android OAuth client or Gmail scope approval is not fully configured."
-            )
+            renderStatus(getString(R.string.auth_no_token))
             return
         }
 
         val label = if (senders.size == 1) senders.first() else "${senders.size} senders"
-        renderStatus("Authorized. Loading latest emails for $label...")
+        renderStatus(getString(R.string.gmail_loading_emails, label))
         worker.execute {
             try {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
@@ -233,16 +247,14 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     setIsLoading(false)
                     overviewResults = results
-                    renderStatus(
-                        results.count { it.status == SenderOverview.Status.FOUND }
-                            .let { found -> "Loaded $found email${if (found == 1) "" else "s"} with attachments." }
-                    )
+                    val found = results.count { it.status == SenderOverview.Status.FOUND }
+                    renderStatus(getString(R.string.gmail_loaded_emails, found))
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     setIsLoading(false)
                     Log.w(TAG, "Gmail lookup failed", e)
-                    renderStatus("Gmail request failed: ${e.localizedMessage.orEmpty()}")
+                    renderStatus(getString(R.string.gmail_lookup_failed, e.localizedMessage.orEmpty()))
                 }
             }
         }
@@ -266,7 +278,7 @@ class MainActivity : ComponentActivity() {
         }
         parsedExcel = null
         orderQuantities = emptyMap()
-        renderStatus("Requesting Gmail access...")
+        renderStatus(getString(R.string.gmail_requesting_access))
         authorizeThen { result -> consumeOrderAuthorization(result, items) }
     }
 
@@ -277,13 +289,11 @@ class MainActivity : ComponentActivity() {
         val accessToken = result.accessToken
         if (accessToken.isNullOrBlank()) {
             setIsLoading(false)
-            renderStatus(
-                "Google completed authorization without returning an access token. This usually means the Android OAuth client or Gmail scope approval is not fully configured."
-            )
+            renderStatus(getString(R.string.auth_no_token))
             return
         }
 
-        renderStatus("Authorized. Downloading and parsing ${items.size} price list(s)...")
+        renderStatus(getString(R.string.order_downloading_price_lists, items.size))
         worker.execute {
             try {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
@@ -312,9 +322,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     setIsLoading(false)
                     if (allRows.isEmpty()) {
-                        renderStatus(
-                            "Could not download or parse any price list from the configured senders."
-                        )
+                        renderStatus(getString(R.string.order_download_failed))
                         return@runOnUiThread
                     }
                     val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
@@ -327,15 +335,15 @@ class MainActivity : ComponentActivity() {
                     val skipNote = if (skipped.isEmpty()) {
                         ""
                     } else {
-                        " Skipped ${skipped.size} (${skipped.joinToString(", ")}): no parsable price list."
+                        getString(R.string.order_skipped, skipped.size, skipped.joinToString(", "))
                     }
-                    renderStatus("Parsed ${allRows.size} rows across ${suppliers.size} supplier(s).$skipNote")
+                    renderStatus(getString(R.string.order_parsed, allRows.size, suppliers.size, skipNote))
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     setIsLoading(false)
                     Log.w(TAG, "Order download or parse failed", e)
-                    renderStatus("Could not download or parse attachments: ${e.localizedMessage.orEmpty()}")
+                    renderStatus(getString(R.string.order_parse_failed, e.localizedMessage.orEmpty()))
                 }
             }
         }
@@ -346,10 +354,12 @@ class MainActivity : ComponentActivity() {
         val chosen = parsed.rows.withIndex()
             .filter { (index, _) -> (orderQuantities[index] ?: 0) > 0 }
         if (chosen.isEmpty()) {
-            renderStatus("No items chosen yet. Use the +/− buttons in the price list to pick items.")
+            renderStatus(getString(R.string.review_empty))
             return
         }
-        renderStatus("Requesting Gmail access to send order emails...")
+        renderStatus(getString(R.string.order_requesting_access))
+        sendingOrders = true
+        orderSendError = null
         authorizeThen { result -> consumeSendAuthorization(result, chosen, senders, onSent) }
     }
 
@@ -361,10 +371,7 @@ class MainActivity : ComponentActivity() {
     ) {
         val accessToken = result.accessToken
         if (accessToken.isNullOrBlank()) {
-            setIsLoading(false)
-            renderStatus(
-                "Google completed authorization without returning an access token. This usually means the Android OAuth client or Gmail scope approval is not fully configured."
-            )
+            failOrStop(getString(R.string.auth_no_token))
             return
         }
 
@@ -384,9 +391,9 @@ class MainActivity : ComponentActivity() {
                     val senderEmail = senders
                         .firstOrNull { it.receiverEmail == receiver }
                         ?.email.orEmpty()
-                    val subject = "Order $name $timestamp"
+                    val subject = getString(R.string.order_subject, name, timestamp)
                     if (receiver.isBlank()) {
-                        errors += "$name: no receiver configured"
+                        errors += "$name: ${getString(R.string.order_no_receiver)}"
                         recordOrder(
                             company = name,
                             senderEmail = senderEmail,
@@ -425,27 +432,26 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 runOnUiThread {
-                    setIsLoading(false)
-                    val sentNote = if (sent.isEmpty()) {
-                        ""
-                    } else {
-                        " Sent ${sent.size} order email(s) (${sent.joinToString(", ")})."
-                    }
                     val errorNote = if (errors.isEmpty()) {
                         ""
                     } else {
-                        " Failed: ${errors.joinToString("; ")}."
+                        getString(R.string.order_errors_prefix, errors.joinToString("; "))
                     }
-                    renderStatus(sentNote + errorNote)
-                    if (sent.isNotEmpty()) {
+                    if (sent.isEmpty()) {
+                        failSend(errorNote)
+                        renderStatus("")
+                    } else {
                         onSent()
+                        sendingOrders = false
+                        orderSendError = null
+                        setIsLoading(false)
+                        renderStatus("")
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    setIsLoading(false)
                     Log.w(TAG, "Order sending failed", e)
-                    renderStatus("Could not send orders: ${e.localizedMessage.orEmpty()}")
+                    failOrStop(getString(R.string.order_send_failed, e.localizedMessage.orEmpty()))
                 }
             }
         }

@@ -1,7 +1,9 @@
 package com.ror.nms2.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ror.nms2.R
@@ -31,7 +35,8 @@ fun OverviewScreen(
     statusText: String,
     overviewResults: List<SenderOverview>,
     onLoad: () -> Unit,
-    onParseItem: (SenderOverview) -> Unit
+    onParseItem: (SenderOverview) -> Unit,
+    onNavigateToConfig: () -> Unit
 ) {
     LaunchedEffect(senders, overviewResults) {
         if (senders.isNotEmpty() && overviewResults.isEmpty() && !loading) {
@@ -44,35 +49,55 @@ fun OverviewScreen(
             .fillMaxSize()
             .padding(20.dp)
     ) {
-        Text(
-            text = stringResource(R.string.overview_intro),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        if (senders.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.overview_intro),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
 
-        Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp))
+        }
 
         if (loading) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         } else if (senders.isEmpty()) {
-            Text(
-                text = stringResource(R.string.overview_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.overview_empty_prefix) + " ",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.menu_configuration),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    modifier = Modifier
+                        .clickable { onNavigateToConfig() }
+                        .padding(end = 2.dp)
+                )
+            }
         } else {
             OverviewList(senders = senders, results = overviewResults, onParseItem = onParseItem)
         }
 
-        Spacer(Modifier.height(20.dp))
+        if (senders.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
 
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
     }
 }
 

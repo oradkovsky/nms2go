@@ -1,5 +1,10 @@
 package com.ror.nms2.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -25,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -50,6 +56,30 @@ object Destinations {
     const val ORDER_DETAIL = "order_detail/{orderId}"
 }
 
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideInForward(): EnterTransition =
+    slideIntoContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Left,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+    )
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOutForward(): ExitTransition =
+    slideOutOfContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Left,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+    )
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideInBack(): EnterTransition =
+    slideIntoContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Right,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+    )
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOutBack(): ExitTransition =
+    slideOutOfContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Right,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+    )
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Nms2App(
@@ -69,7 +99,9 @@ fun Nms2App(
     orderQuantities: Map<Int, Int>,
     onQuantityChange: (index: Int, quantity: Int) -> Unit,
     orders: List<SentOrderWithItems>,
-    orderSentStamp: Int
+    orderSentStamp: Int,
+    sendingOrders: Boolean,
+    orderSendError: String?
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -94,7 +126,14 @@ fun Nms2App(
 
     LaunchedEffect(orderSentStamp) {
         if (orderSentStamp > 0 && currentRoute == Destinations.REVIEW) {
-            backToOverview()
+            onDismissParsed()
+            navController.navigate(Destinations.ORDERS) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
         }
     }
 
@@ -109,10 +148,9 @@ fun Nms2App(
                         scope.launch { drawerState.close() }
                         navController.navigate(Destinations.OVERVIEW) {
                             popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                                inclusive = true
                             }
                             launchSingleTop = true
-                            restoreState = true
                         }
                     },
                     icon = { Icon(Icons.Filled.Home, contentDescription = null) }
@@ -245,7 +283,7 @@ fun Nms2App(
                             }
                             IconButton(
                                 onClick = onLoad,
-                                enabled = !loading
+                                enabled = !loading && senders.isNotEmpty()
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Refresh,
@@ -260,7 +298,11 @@ fun Nms2App(
             NavHost(
                 navController = navController,
                 startDestination = Destinations.OVERVIEW,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = { slideInForward() },
+                exitTransition = { slideOutForward() },
+                popEnterTransition = { slideInBack() },
+                popExitTransition = { slideOutBack() }
             ) {
                 composable(Destinations.OVERVIEW) {
                     OverviewScreen(
@@ -274,6 +316,15 @@ fun Nms2App(
                                 overview,
                                 senders.firstOrNull { it.email == overview.senderQuery }?.parser.orEmpty()
                             )
+                        },
+                        onNavigateToConfig = {
+                            navController.navigate(Destinations.CONFIG) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     )
                 }
@@ -318,7 +369,9 @@ fun Nms2App(
                             quantities = orderQuantities,
                             onQuantityChange = onQuantityChange,
                             onOrder = onSendOrders,
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            sending = sendingOrders,
+                            error = orderSendError
                         )
                     }
                 }
