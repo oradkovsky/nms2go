@@ -1,8 +1,12 @@
 package com.ror.nms2
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import java.util.Base64
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,5 +39,32 @@ class GmailApiClientTest {
         val encoded = line.removePrefix("Subject: =?UTF-8?B?").removeSuffix("?=")
         val decoded = String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8)
         assertEquals(subject, decoded)
+    }
+
+    @Test
+    fun writeAttachment_extractsExcelFromZipPart() {
+        val tempDir = Files.createTempDirectory("attachment-test").toFile()
+        try {
+            val client = GmailApiClient(tempDir)
+            val xlsBytes = "PRICE".toByteArray(StandardCharsets.UTF_8)
+            val zipBytes = ByteArrayOutputStream().use { buffer ->
+                ZipOutputStream(buffer).use { zip ->
+                    zip.putNextEntry(ZipEntry("price.xls"))
+                    zip.write(xlsBytes)
+                    zip.closeEntry()
+                }
+                buffer.toByteArray()
+            }
+
+            val result = client.writeAttachment(
+                GmailAttachmentPart("price.zip", "application/zip", null, null, "attachment; filename=price.zip"),
+                zipBytes
+            )
+
+            assertEquals("price.xls", result.name)
+            assertTrue(xlsBytes.contentEquals(result.readBytes()))
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

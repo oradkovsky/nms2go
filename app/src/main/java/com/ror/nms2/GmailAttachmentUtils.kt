@@ -1,6 +1,9 @@
 package com.ror.nms2
 
+import java.io.ByteArrayInputStream
+import java.io.File
 import java.util.Base64
+import java.util.zip.ZipInputStream
 
 data class GmailAttachmentPart(
     val fileName: String,
@@ -41,6 +44,32 @@ object GmailAttachmentUtils {
         }
 
         return true
+    }
+
+    fun isZipArchive(fileName: String, mimeType: String?): Boolean {
+        val name = fileName.lowercase()
+        return name.endsWith(".zip") ||
+            mimeType.equals("application/zip", ignoreCase = true) ||
+            mimeType.equals("application/x-zip-compressed", ignoreCase = true)
+    }
+
+    fun extractExcelFromZip(zipBytes: ByteArray, outputDirectory: File): File? {
+        ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val entryName = entry.name.substringAfterLast('/')
+                if (!entry.isDirectory &&
+                    !entryName.startsWith("._") &&
+                    (entryName.endsWith(".xls") || entryName.endsWith(".xlsx"))
+                ) {
+                    val outputFile = File(outputDirectory, sanitizeFileName(entryName))
+                    outputFile.writeBytes(zip.readBytes())
+                    return outputFile
+                }
+                entry = zip.nextEntry
+            }
+        }
+        return null
     }
 
     fun sanitizeFileName(fileName: String): String {

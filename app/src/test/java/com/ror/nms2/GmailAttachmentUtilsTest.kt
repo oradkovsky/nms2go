@@ -1,8 +1,15 @@
 package com.ror.nms2
 
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GmailAttachmentUtilsTest {
@@ -89,5 +96,79 @@ class GmailAttachmentUtilsTest {
         val decoded = GmailAttachmentUtils.decodeBase64Url("SGVsbG8")
 
         assertArrayEquals("Hello".toByteArray(), decoded)
+    }
+
+    @Test
+    fun isZipArchive_matchesExtensionAndMimeTypes() {
+        assertTrue(GmailAttachmentUtils.isZipArchive("price.zip", null))
+        assertTrue(GmailAttachmentUtils.isZipArchive("PRICE.ZIP", "application/zip"))
+        assertTrue(GmailAttachmentUtils.isZipArchive("price.zip.part", "application/x-zip-compressed"))
+        assertFalse(GmailAttachmentUtils.isZipArchive("price.xls", "application/vnd.ms-excel"))
+        assertFalse(GmailAttachmentUtils.isZipArchive("price.xlsx", null))
+    }
+
+    @Test
+    fun extractExcelFromZip_extractsXlsFromArchive() {
+        val tempDir = Files.createTempDirectory("zip-test").toFile()
+        try {
+            val xlsBytes = "MOCK-XLS-CONTENT".toByteArray(StandardCharsets.UTF_8)
+            val result = GmailAttachmentUtils.extractExcelFromZip(
+                zipOf("price.xls" to xlsBytes),
+                tempDir
+            )
+
+            assertEquals("price.xls", result?.name)
+            assertArrayEquals(xlsBytes, result?.readBytes())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun extractExcelFromZip_handlesNestedFoldersAndMetadata() {
+        val tempDir = Files.createTempDirectory("zip-test").toFile()
+        try {
+            val xlsBytes = "CONTENT".toByteArray(StandardCharsets.UTF_8)
+            val path = "reports/2026/price.xlsx"
+            val result = GmailAttachmentUtils.extractExcelFromZip(
+                zipOf(
+                    "__MACOSX/._price.xlsx" to "junk".toByteArray(),
+                    path to xlsBytes
+                ),
+                tempDir
+            )
+
+            assertEquals("price.xlsx", result?.name)
+            assertArrayEquals(xlsBytes, result?.readBytes())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun extractExcelFromZip_returnsNullWhenNoExcelInside() {
+        val tempDir = Files.createTempDirectory("zip-test").toFile()
+        try {
+            val result = GmailAttachmentUtils.extractExcelFromZip(
+                zipOf("readme.txt" to "hello".toByteArray()),
+                tempDir
+            )
+
+            assertNull(result)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    private fun zipOf(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val buffer = ByteArrayOutputStream()
+        ZipOutputStream(buffer).use { zip ->
+            entries.forEach { (name, content) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content)
+                zip.closeEntry()
+            }
+        }
+        return buffer.toByteArray()
     }
 }

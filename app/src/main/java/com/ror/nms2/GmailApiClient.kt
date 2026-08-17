@@ -136,13 +136,7 @@ class GmailApiClient(private val outputDirectory: File) {
             else -> throw IOException("Attachment metadata exists but Gmail did not return attachment data.")
         }
 
-        if (!outputDirectory.exists()) {
-            outputDirectory.mkdirs()
-        }
-
-        val outputFile = File(outputDirectory, GmailAttachmentUtils.sanitizeFileName(part.fileName))
-        outputFile.writeBytes(bytes)
-        return outputFile
+        return writeAttachment(part, bytes)
     }
 
     fun findLatestMessageAndDownloadAttachment(sender: String, accessToken: String): GmailLookupResult {
@@ -194,12 +188,7 @@ class GmailApiClient(private val outputDirectory: File) {
                     else -> throw IOException("Attachment metadata exists but Gmail did not return attachment data.")
                 }
 
-                if (!outputDirectory.exists()) {
-                    outputDirectory.mkdirs()
-                }
-
-                val outputFile = File(outputDirectory, GmailAttachmentUtils.sanitizeFileName(part.fileName))
-                outputFile.writeBytes(bytes)
+                val outputFile = writeAttachment(part, bytes)
 
                 return GmailLookupResult(
                     senderQuery = sender,
@@ -262,6 +251,18 @@ class GmailApiClient(private val outputDirectory: File) {
         val payload = JSONObject()
             .put("raw", GmailAttachmentUtils.encodeBase64Url(raw.toByteArray(StandardCharsets.UTF_8)))
         postJson("/gmail/v1/users/me/messages/send", payload, accessToken)
+    }
+
+    internal fun writeAttachment(part: GmailAttachmentPart, bytes: ByteArray): File {
+        if (!outputDirectory.exists()) {
+            outputDirectory.mkdirs()
+        }
+        if (GmailAttachmentUtils.isZipArchive(part.fileName, part.mimeType)) {
+            return GmailAttachmentUtils.extractExcelFromZip(bytes, outputDirectory)
+                ?: throw IOException("No Excel file found inside archive '${part.fileName}'")
+        }
+        return File(outputDirectory, GmailAttachmentUtils.sanitizeFileName(part.fileName))
+            .apply { writeBytes(bytes) }
     }
 
     internal fun buildRawMessage(to: String, subject: String, htmlBody: String): String {
