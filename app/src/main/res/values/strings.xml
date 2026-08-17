@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">nms2</string>
+    <string name="app_name">nms2go</string>
     <string name="menu_open">Open menu</string>
     <string name="menu_overview">Overview</string>
     <string name="menu_configuration">Configuration</string>
@@ -78,7 +78,7 @@
 
         Setup required before this works:
         - enable the Gmail API in Google Cloud,
-        - create an Android OAuth client for package com.ror.nms2,
+        - create an Android OAuth client for package com.ror.nms2go,
         - add your Gmail account as a test user on the OAuth consent screen if the app is not verified.
     </string>
     <string name="auth_cancelled">Authorization was cancelled or no Google account was selected.</string>

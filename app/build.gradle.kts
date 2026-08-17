@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.ror.nms2"
+    namespace = "com.ror.nms2go"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.ror.nms2"
+        applicationId = "com.ror.nms2go"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

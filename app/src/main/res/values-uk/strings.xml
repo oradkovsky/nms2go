@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">nms2</string>
+    <string name="app_name">nms2go</string>
     <string name="menu_open">Відкрити меню</string>
     <string name="menu_overview">Огляд</string>
     <string name="menu_configuration">Налаштування</string>
@@ -78,7 +78,7 @@
 
         Потрібно налаштувати перед початком роботи:
         - увімкнути Gmail API у Google Cloud,
-        - створити Android OAuth-клієнт для пакета com.ror.nms2,
+        - створити Android OAuth-клієнт для пакета com.ror.nms2go,
         - додати свій обліковий запис Gmail як тестового користувача на екрані згоди OAuth, якщо застосунок не перевірено.
     </string>
     <string name="auth_cancelled">Авторизацію скасовано або не вибрано жодного облікового запису Google.</string>

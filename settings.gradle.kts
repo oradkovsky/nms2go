@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SimpleKotlinApp"
+rootProject.name = "nms2go"
 include(":app")
