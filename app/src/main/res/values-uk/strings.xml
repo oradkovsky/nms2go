@@ -9,7 +9,7 @@
     <string name="orders_empty_hint">Замовлення, які ви надсилаєте з екрана перегляду, з\'являться тут.</string>
     <string name="orders_count">%1$d замовлень</string>
     <string name="orders_status_sent">Надіслано</string>
-    <string name="orders_status_failed">Помилка</string>
+    <string name="orders_status_failed">Не надіслано</string>
     <string name="orders_row_to">Кому</string>
     <string name="orders_row_items">%1$d товарів · %2$d одиниць</string>
     <string name="order_detail_title">Деталі замовлення</string>

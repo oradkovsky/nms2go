@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Base64
 
 data class GmailLookupResult(
     val senderQuery: String,
@@ -257,17 +258,28 @@ class GmailApiClient(private val outputDirectory: File) {
     }
 
     fun sendMessage(to: String, subject: String, htmlBody: String, accessToken: String) {
-        val raw = buildString {
+        val raw = buildRawMessage(to, subject, htmlBody)
+        val payload = JSONObject()
+            .put("raw", GmailAttachmentUtils.encodeBase64Url(raw.toByteArray(StandardCharsets.UTF_8)))
+        postJson("/gmail/v1/users/me/messages/send", payload, accessToken)
+    }
+
+    internal fun buildRawMessage(to: String, subject: String, htmlBody: String): String {
+        return buildString {
             append("To: ").append(to).append("\r\n")
-            append("Subject: ").append(subject).append("\r\n")
+            append("Subject: ").append(encodeRfc2047(subject)).append("\r\n")
             append("MIME-Version: 1.0\r\n")
             append("Content-Type: text/html; charset=UTF-8\r\n")
             append("\r\n")
             append(htmlBody)
         }
-        val payload = JSONObject()
-            .put("raw", GmailAttachmentUtils.encodeBase64Url(raw.toByteArray(StandardCharsets.UTF_8)))
-        postJson("/gmail/v1/users/me/messages/send", payload, accessToken)
+    }
+
+    private fun encodeRfc2047(value: String): String {
+        if (value.all { it.code < 0x80 }) return value
+        return "=?UTF-8?B?" +
+            Base64.getEncoder().encodeToString(value.toByteArray(StandardCharsets.UTF_8)) +
+            "?="
     }
 
     private fun getJson(path: String, accessToken: String): JSONObject {
