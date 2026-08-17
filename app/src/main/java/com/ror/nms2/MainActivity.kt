@@ -1,6 +1,7 @@
 package com.ror.nms2
 
 import android.content.IntentSender
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -50,10 +51,19 @@ class MainActivity : ComponentActivity() {
     private val authorizationLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        val sendIntentException = result.data?.getSerializableExtra(
-            ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION,
-            IntentSender.SendIntentException::class.java
-        )
+        val sendIntentException = result.data?.let { data ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                data.getSerializableExtra(
+                    ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION,
+                    IntentSender.SendIntentException::class.java
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                data.getSerializableExtra(
+                    ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION
+                ) as? IntentSender.SendIntentException
+            }
+        }
         if (sendIntentException != null) {
             pendingAuthorizationAction = null
             setIsLoading(false)
