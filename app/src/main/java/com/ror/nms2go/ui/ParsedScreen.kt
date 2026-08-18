@@ -1,26 +1,30 @@
 package com.ror.nms2go.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,19 +58,19 @@ fun ParsedScreen(
     var query by remember { mutableStateOf("") }
     var page by remember { mutableIntStateOf(0) }
 
-val filteredWithIndex = remember(parsed.rows, query) {
-            val tokens = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            parsed.rows.withIndex()
-                .filter { (_, row) ->
-                    tokens.isEmpty() || tokens.all { token ->
-                        row.article.contains(token, ignoreCase = true)
-                    }
+    val filteredWithIndex = remember(parsed.rows, query) {
+        val tokens = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        parsed.rows.withIndex()
+            .filter { (_, row) ->
+                tokens.isEmpty() || tokens.all { token ->
+                    row.article.contains(token, ignoreCase = true)
                 }
-                .sortedWith(
-                    compareBy<IndexedValue<ExcelRow>> { it.value.price ?: Double.MAX_VALUE }
-                        .thenBy { it.value.counteragent.lowercase() }
-                )
-        }
+            }
+            .sortedWith(
+                compareBy<IndexedValue<ExcelRow>> { it.value.price ?: Double.MAX_VALUE }
+                    .thenBy { it.value.counteragent.lowercase() }
+            )
+    }
     val totalPages = maxOf((filteredWithIndex.size + PAGE_SIZE - 1) / PAGE_SIZE, 1)
     val safePage = page.coerceIn(0, totalPages - 1)
     val pageItems = filteredWithIndex.drop(safePage * PAGE_SIZE).take(PAGE_SIZE)
@@ -115,7 +121,11 @@ val filteredWithIndex = remember(parsed.rows, query) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.heightIn(max = 520.dp)) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
                 itemsIndexed(pageItems) { _, indexedRow ->
                     val index = indexedRow.index
                     ParsedRowView(
@@ -205,48 +215,88 @@ internal fun ParsedRowView(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd
             ) {
-                IconButton(
-                    onClick = { onQuantityChange(quantity - 1) },
-                    enabled = quantity > 0
-                ) {
-                    Text(
-                        text = "−",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = if (quantity > 0) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-                if (quantity > 0) {
-                    Text(
-                        text = quantity.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.parsed_not_in_order),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                IconButton(
-                    onClick = { onQuantityChange(quantity + 1) },
-                    enabled = quantity < MAX_QUANTITY
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.parsed_qty_add)
-                    )
-                }
+                QuantityStepper(
+                    quantity = quantity,
+                    onQuantityChange = onQuantityChange
+                )
             }
         }
+    }
+}
+
+@Composable
+internal fun QuantityStepper(
+    quantity: Int,
+    onQuantityChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .width(128.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        StepperButton(
+            enabled = quantity > 0,
+            onClick = { onQuantityChange(quantity - 1) }
+        ) {
+            Text(
+                text = "−",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        VerticalDivider(
+            modifier = Modifier.height(26.dp),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = quantity.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        VerticalDivider(
+            modifier = Modifier.height(26.dp),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        StepperButton(
+            enabled = quantity < MAX_QUANTITY,
+            onClick = { onQuantityChange(quantity + 1) }
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = stringResource(R.string.parsed_qty_add)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepperButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(40.dp)
+            .height(40.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
     }
 }
