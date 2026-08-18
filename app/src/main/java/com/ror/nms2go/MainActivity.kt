@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
                     onAddSender = senderViewModel::addSender,
                     onUpdateSender = senderViewModel::updateSender,
                     onRemoveSender = senderViewModel::removeSender,
+                    onApplyScanned = senderViewModel::applyScannedSenders,
                     loading = isLoading,
                     statusText = statusText,
                     overviewResults = overviewResults,

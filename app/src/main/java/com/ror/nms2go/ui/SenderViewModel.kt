@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ror.nms2go.data.AppDatabase
+import com.ror.nms2go.data.QrSender
 import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SentOrderWithItems
 import kotlinx.coroutines.flow.Flow
@@ -64,6 +65,50 @@ class SenderViewModel(application: Application) : AndroidViewModel(application) 
     fun removeSender(id: Long) {
         viewModelScope.launch {
             senderDao.deleteById(id)
+        }
+    }
+
+    fun applyScannedSenders(items: List<QrSender>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val existing = senderDao.getAll()
+            val handledIds = mutableSetOf<Long>()
+            val seenKeys = mutableSetOf<String>()
+            for (item in items) {
+                val company = item.company.trim()
+                val email = item.email.trim()
+                val receiver = item.receiver.trim()
+                val parser = item.parser.trim()
+                if (email.isBlank()) continue
+                val key = "${email.lowercase()}|${receiver.lowercase()}"
+                if (!seenKeys.add(key)) continue
+                val match = existing.firstOrNull { sender ->
+                    sender.id !in handledIds && (
+                        sender.email.equals(email, ignoreCase = true) ||
+                            (receiver.isNotBlank() && sender.receiverEmail.equals(receiver, ignoreCase = true))
+                        )
+                }
+                if (match != null) {
+                    handledIds += match.id
+                    senderDao.update(
+                        match.copy(
+                            companyName = company,
+                            email = email,
+                            receiverEmail = receiver,
+                            parser = parser
+                        )
+                    )
+                } else {
+                    senderDao.insert(
+                        SenderEntity(
+                            companyName = company,
+                            email = email,
+                            receiverEmail = receiver,
+                            parser = parser
+                        )
+                    )
+                }
+            }
         }
     }
 }

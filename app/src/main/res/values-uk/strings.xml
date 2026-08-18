@@ -67,6 +67,14 @@
     <string name="config_add_button">Додати</string>
     <string name="config_remove_button">Видалити</string>
     <string name="config_empty">Ще не налаштовано відправників. Додайте одного вище.</string>
+    <string name="config_qr_show">Показати QR-код</string>
+    <string name="config_qr_scan">Сканувати QR-код</string>
+    <string name="config_qr_dialog_title">QR-код конфігурації</string>
+    <string name="config_qr_dialog_image">Зображення QR-коду</string>
+    <string name="config_qr_dialog_hint">Містить %1$d відправника(ів). Відскануйте його на іншому пристрої, щоб імпортувати.</string>
+    <string name="config_qr_generation_failed">Не вдалося створити QR-код.</string>
+    <string name="qr_scan_permission_hint">Для сканування QR-кодів потрібен доступ до камери.</string>
+    <string name="qr_scan_grant_permission">Надати доступ до камери</string>
     <string name="gmail_fetch_button">Знайти останнє вкладення</string>
     <string name="gmail_working_label">Робота…</string>
     <string name="gmail_status_idle">Оберіть відправника нижче та натисніть кнопку, щоб надати доступ до Gmail.</string>

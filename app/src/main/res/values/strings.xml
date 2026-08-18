@@ -67,6 +67,14 @@
     <string name="config_add_button">Add</string>
     <string name="config_remove_button">Remove</string>
     <string name="config_empty">No senders configured yet. Add one above.</string>
+    <string name="config_qr_show">Show QR code</string>
+    <string name="config_qr_scan">Scan QR code</string>
+    <string name="config_qr_dialog_title">Sender configuration QR</string>
+    <string name="config_qr_dialog_image">QR code image</string>
+    <string name="config_qr_dialog_hint">Contains %1$d sender(s). Scan it on another device to import them.</string>
+    <string name="config_qr_generation_failed">Could not generate the QR code.</string>
+    <string name="qr_scan_permission_hint">Camera permission is required to scan QR codes.</string>
+    <string name="qr_scan_grant_permission">Grant camera permission</string>
     <string name="gmail_fetch_button">Find latest attachment</string>
     <string name="gmail_working_label">Working…</string>
     <string name="gmail_status_idle">Choose a sender below and tap the button to authorize Gmail access.</string>

@@ -42,6 +42,7 @@ import com.ror.nms2go.OrderItem
 import com.ror.nms2go.R
 import com.ror.nms2go.ParsedExcel
 import com.ror.nms2go.SenderOverview
+import com.ror.nms2go.data.QrSender
 import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SentOrderWithItems
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ object Destinations {
     const val OVERVIEW = "overview"
     const val CONFIG = "config"
     const val CONFIG_DETAIL = "config_detail/{senderId}"
+    const val QR_SCAN = "qr_scan"
     const val PARSED = "parsed"
     const val REVIEW = "review"
     const val ORDERS = "orders"
@@ -87,6 +89,7 @@ fun Nms2GoApp(
     onAddSender: (String, String, String, String) -> Unit,
     onUpdateSender: (Long, String, String, String, String) -> Unit,
     onRemoveSender: (Long) -> Unit,
+    onApplyScanned: (List<QrSender>) -> Unit,
     loading: Boolean,
     statusText: String,
     overviewResults: List<SenderOverview>,
@@ -336,7 +339,19 @@ fun Nms2GoApp(
                         },
                         onEdit = { id ->
                             navController.navigate(Destinations.CONFIG_DETAIL.replace("{senderId}", "$id"))
+                        },
+                        onScanQr = {
+                            navController.navigate(Destinations.QR_SCAN)
                         }
+                    )
+                }
+                composable(Destinations.QR_SCAN) {
+                    QrScanScreen(
+                        onScanned = { items ->
+                            onApplyScanned(items)
+                            navController.popBackStack()
+                        },
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(
