@@ -205,6 +205,8 @@ fun Nms2GoApp(
                                     } else {
                                         stringResource(R.string.config_add_title)
                                     }
+                                currentRoute == Destinations.QR_SCAN ->
+                                    stringResource(R.string.qr_scan_title)
                                 currentRoute == Destinations.PARSED ->
                                     stringResource(R.string.parsed_title)
                                 currentRoute == Destinations.REVIEW ->
@@ -221,7 +223,8 @@ fun Nms2GoApp(
                         if (currentRoute == Destinations.PARSED ||
                             currentRoute == Destinations.CONFIG_DETAIL ||
                             currentRoute == Destinations.REVIEW ||
-                            currentRoute == Destinations.ORDER_DETAIL
+                            currentRoute == Destinations.ORDER_DETAIL ||
+                            currentRoute == Destinations.QR_SCAN
                         ) {
                             IconButton(onClick = { navController.popBackStack() }) {
                                 Icon(

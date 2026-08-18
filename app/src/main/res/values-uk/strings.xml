@@ -75,6 +75,7 @@
     <string name="config_qr_generation_failed">Не вдалося створити QR-код.</string>
     <string name="qr_scan_permission_hint">Для сканування QR-кодів потрібен доступ до камери.</string>
     <string name="qr_scan_grant_permission">Надати доступ до камери</string>
+    <string name="qr_scan_title">Сканування QR-коду</string>
     <string name="gmail_fetch_button">Знайти останнє вкладення</string>
     <string name="gmail_working_label">Робота…</string>
     <string name="gmail_status_idle">Оберіть відправника нижче та натисніть кнопку, щоб надати доступ до Gmail.</string>
