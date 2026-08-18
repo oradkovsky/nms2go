@@ -1,0 +1,15 @@
+{
+  "permission": {
+    "bash": {
+      "*": "ask",
+      "rg *": "allow",
+      "xargs *": "allow",
+      "echo *": "allow",
+      "tail *": "allow",
+      "head *": "allow",
+      "git log *": "allow",
+      "git diff *": "allow",
+      "./gradlew *": "allow"
+    }
+  }
+}
