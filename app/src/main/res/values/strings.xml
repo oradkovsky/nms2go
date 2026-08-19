@@ -73,6 +73,7 @@
     <string name="config_qr_dialog_image">QR code image</string>
     <string name="config_qr_dialog_hint">Contains %1$d sender(s). Scan it on another device to import them.</string>
     <string name="config_qr_generation_failed">Could not generate the QR code.</string>
+    <string name="config_version">Version %1$s</string>
     <string name="qr_scan_permission_hint">Camera permission is required to scan QR codes.</string>
     <string name="qr_scan_grant_permission">Grant camera permission</string>
     <string name="qr_scan_title">Scan QR code</string>

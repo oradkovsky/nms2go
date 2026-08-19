@@ -32,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ror.nms2go.BuildConfig
 import com.ror.nms2go.R
 import com.ror.nms2go.data.QrCodec
 import com.ror.nms2go.data.SenderEntity
@@ -97,7 +99,9 @@ fun ConfigScreen(
             )
         }
 
-        LazyColumn {
+        LazyColumn(
+            modifier = Modifier.weight(1f)
+        ) {
             items(senders, key = { it.id }) { sender ->
                 SenderRow(
                     sender = sender,
@@ -105,6 +109,14 @@ fun ConfigScreen(
                 )
             }
         }
+
+        Text(
+            text = stringResource(R.string.config_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 
     if (showQrDialog) {

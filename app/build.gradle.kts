@@ -8,6 +8,7 @@ plugins {
 }
 
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.util.Properties
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -15,6 +16,15 @@ val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+
+val versionPropertiesFile = file("version.properties")
+val versionProperties = Properties()
+if (versionPropertiesFile.exists()) {
+    versionProperties.load(FileInputStream(versionPropertiesFile))
+}
+val versionMajor = (versionProperties.getProperty("VERSION_MAJOR") ?: "1").toIntOrNull() ?: 1
+val versionMinor = (versionProperties.getProperty("VERSION_MINOR") ?: "0").toIntOrNull() ?: 0
+val versionPatch = (versionProperties.getProperty("VERSION_PATCH") ?: "0").toIntOrNull() ?: 0
 
 android {
     namespace = "com.ror.nms2go"
@@ -24,8 +34,8 @@ android {
         applicationId = "com.ror.nms2go"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionMajor * 10000 + versionMinor * 100 + versionPatch
+        versionName = "$versionMajor.$versionMinor.$versionPatch"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -71,9 +81,22 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     ksp {
         arg("room.schemaLocation", "$projectDir/schemas")
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    doLast {
+        val props = Properties()
+        FileInputStream(versionPropertiesFile).use { props.load(it) }
+        val patch = (props.getProperty("VERSION_PATCH", "0").toIntOrNull() ?: 0) + 1
+        props.setProperty("VERSION_PATCH", patch.toString())
+        FileOutputStream(versionPropertiesFile).use {
+            props.store(it, "Release versioning: bump MAJOR/MINOR manually, PATCH auto-increments on release builds")
+        }
     }
 }
 

@@ -73,6 +73,7 @@
     <string name="config_qr_dialog_image">Зображення QR-коду</string>
     <string name="config_qr_dialog_hint">Містить %1$d відправника(ів). Відскануйте його на іншому пристрої, щоб імпортувати.</string>
     <string name="config_qr_generation_failed">Не вдалося створити QR-код.</string>
+    <string name="config_version">Версія %1$s</string>
     <string name="qr_scan_permission_hint">Для сканування QR-кодів потрібен доступ до камери.</string>
     <string name="qr_scan_grant_permission">Надати доступ до камери</string>
     <string name="qr_scan_title">Сканування QR-коду</string>
