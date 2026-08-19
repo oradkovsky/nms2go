@@ -1,9 +1,7 @@
 package com.ror.nms2go.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -20,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,27 +65,40 @@ fun OverviewScreen(
                 CircularProgressIndicator()
             }
         } else if (senders.isEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.overview_empty_prefix) + " ",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.menu_configuration),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.primary,
+            val prefix = stringResource(R.string.overview_empty_prefix)
+            val configuration = stringResource(R.string.menu_configuration)
+            val linkColor = MaterialTheme.colorScheme.primary
+            val annotatedString = buildAnnotatedString {
+                append(prefix)
+                append(" ")
+                val start = length
+                append(configuration)
+                addStyle(
+                    SpanStyle(
+                        color = linkColor,
                         textDecoration = TextDecoration.Underline,
                         fontWeight = FontWeight.SemiBold
                     ),
-                    modifier = Modifier
-                        .clickable { onNavigateToConfig() }
-                        .padding(end = 2.dp)
+                    start = start,
+                    end = length
                 )
+                addStringAnnotation("menu_configuration", "menu_configuration", start, length)
             }
+            ClickableText(
+                text = annotatedString,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                modifier = Modifier.padding(end = 2.dp),
+                onClick = { offset ->
+                    if (annotatedString
+                            .getStringAnnotations("menu_configuration", offset, offset)
+                            .isNotEmpty()
+                    ) {
+                        onNavigateToConfig()
+                    }
+                }
+            )
         } else {
             OverviewList(senders = senders, results = overviewResults, onParseItem = onParseItem)
         }
