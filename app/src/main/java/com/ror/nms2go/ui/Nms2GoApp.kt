@@ -159,21 +159,6 @@ fun Nms2GoApp(
                     icon = { Icon(Icons.Filled.Home, contentDescription = null) }
                 )
                 NavigationDrawerItem(
-                    label = { Text(stringResource(R.string.menu_configuration)) },
-                    selected = currentRoute == Destinations.CONFIG,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate(Destinations.CONFIG) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) }
-                )
-                NavigationDrawerItem(
                     label = { Text(stringResource(R.string.menu_orders)) },
                     selected = currentRoute == Destinations.ORDERS,
                     onClick = {
@@ -187,6 +172,21 @@ fun Nms2GoApp(
                         }
                     },
                     icon = { Icon(Icons.Filled.ShoppingCart, contentDescription = null) }
+                )
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.menu_configuration)) },
+                    selected = currentRoute == Destinations.CONFIG,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate(Destinations.CONFIG) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) }
                 )
             }
         }
