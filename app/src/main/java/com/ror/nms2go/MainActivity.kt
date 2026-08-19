@@ -19,6 +19,8 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
+import com.google.firebase.FirebaseApp
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.ror.nms2go.data.AppDatabase
 import com.ror.nms2go.data.OrderItemEntity
 import com.ror.nms2go.data.OrderStatus
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
             pendingAuthorizationAction = null
             setIsLoading(false)
             Log.w(TAG, "Authorization result parsing failed", e)
+            FirebaseCrashlytics.getInstance().recordException(e)
             val baseMessage = when (e.statusCode) {
                 16 -> getString(R.string.auth_cancelled)
                 10 -> getString(R.string.auth_oauth_invalid)
@@ -117,6 +120,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirebaseApp.initializeApp(this)
         enableEdgeToEdge()
         statusText = getString(R.string.gmail_status_idle)
 
@@ -213,6 +217,7 @@ class MainActivity : ComponentActivity() {
             .addOnFailureListener { e ->
                 pendingAuthorizationAction = null
                 Log.w(TAG, "Authorization request failed", e)
+                FirebaseCrashlytics.getInstance().recordException(e)
                 failOrStop(
                     getString(R.string.auth_request_failed, e.localizedMessage.orEmpty())
                 )
@@ -265,6 +270,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     setIsLoading(false)
                     Log.w(TAG, "Gmail lookup failed", e)
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     renderStatus(getString(R.string.gmail_lookup_failed, e.localizedMessage.orEmpty()))
                 }
             }
@@ -354,6 +360,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     setIsLoading(false)
                     Log.w(TAG, "Order download or parse failed", e)
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     renderStatus(getString(R.string.order_parse_failed, e.localizedMessage.orEmpty()))
                 }
             }
@@ -430,6 +437,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } catch (e: Exception) {
                         Log.w(TAG, "Order email to $receiver failed", e)
+                        FirebaseCrashlytics.getInstance().recordException(e)
                         errors += "$name: ${e.localizedMessage.orEmpty()}"
                         recordOrder(
                             company = name,
@@ -462,6 +470,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     Log.w(TAG, "Order sending failed", e)
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     failOrStop(getString(R.string.order_send_failed, e.localizedMessage.orEmpty()))
                 }
             }
@@ -504,6 +513,7 @@ class MainActivity : ComponentActivity() {
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "Could not record order history", e)
+                FirebaseCrashlytics.getInstance().recordException(e)
             }
         }
     }
