@@ -200,25 +200,17 @@ internal fun ParsedRowView(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = buildString {
-                    row.price?.let { append(String.format(Locale.US, "%.2f", it)) }
-                    append("  ·  ")
-                    append(row.vat)
-                    if (row.code.isNotBlank()) {
-                        append("  ·  ")
-                        append(row.code)
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
             Spacer(Modifier.height(8.dp))
-            Box(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = row.price?.let { String.format(Locale.US, "%.2f", it) }.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
                 QuantityStepper(
                     quantity = quantity,
                     onQuantityChange = onQuantityChange

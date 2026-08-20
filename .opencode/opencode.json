@@ -9,9 +9,11 @@
       "tail *": "allow",
       "head *": "allow",
       "cat *": "allow",
+      "ls *": "allow",
       "grep *": "allow",
       "find *": "allow",
       "git log *": "allow",
+      "git status *": "allow",
       "git diff *": "allow",
       "./gradlew *": "allow"
     }
