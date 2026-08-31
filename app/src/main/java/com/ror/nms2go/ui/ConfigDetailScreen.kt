@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ror.nms2go.ExcelParser
 import com.ror.nms2go.R
@@ -94,7 +95,10 @@ fun ConfigDetailScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             OutlinedButton(
                 onClick = {
                     if (editing) {
@@ -104,14 +108,20 @@ fun ConfigDetailScreen(
                     }
                     onBack()
                 },
-                enabled = company.isNotBlank() && email.isNotBlank()
+                enabled = company.isNotBlank() && email.isNotBlank(),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(text = stringResource(R.string.config_save_button))
+                Text(
+                    text = stringResource(R.string.config_save_button),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             if (editing) {
                 Spacer(Modifier.width(8.dp))
@@ -122,14 +132,20 @@ fun ConfigDetailScreen(
                     },
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
-                    )
+                    ),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
                         contentDescription = null
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(text = stringResource(R.string.config_remove_button))
+                    Text(
+                        text = stringResource(R.string.config_remove_button),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
