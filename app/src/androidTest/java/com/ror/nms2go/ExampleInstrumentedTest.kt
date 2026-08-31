@@ -19,6 +19,10 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.ror.nms2go", appContext.packageName)
+        // Debug build adds ".debug" suffix via applicationIdSuffix in app/build.gradle.kts:63
+        assertTrue(
+            "packageName should start with com.ror.nms2go but was ${appContext.packageName}",
+            appContext.packageName.startsWith("com.ror.nms2go")
+        )
     }
 }

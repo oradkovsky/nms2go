@@ -2,11 +2,11 @@ package com.ror.nms2go
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -195,6 +195,7 @@ class SentOrdersScreenTest {
                 onAddSender = { _, _, _, _ -> },
                 onUpdateSender = { _, _, _, _, _ -> },
                 onRemoveSender = {},
+                onApplyScanned = { _ -> },
                 loading = false,
                 statusText = "",
                 overviewResults = emptyList(),
@@ -235,6 +236,7 @@ class SentOrdersScreenTest {
                 onAddSender = { _, _, _, _ -> },
                 onUpdateSender = { _, _, _, _, _ -> },
                 onRemoveSender = {},
+                onApplyScanned = { _ -> },
                 loading = false,
                 statusText = "",
                 overviewResults = emptyList(),
@@ -255,10 +257,8 @@ class SentOrdersScreenTest {
 
         rule.onNodeWithText(appContext.getString(R.string.overview_empty_prefix), substring = true)
             .assertIsDisplayed()
-        rule.onNode(
-            hasText(appContext.getString(R.string.menu_configuration)) and
-                hasAnySibling(hasText(appContext.getString(R.string.overview_empty_prefix), substring = true))
-        ).performClick()
+        rule.onNodeWithTag("emptyStateLink").assertIsDisplayed()
+        rule.onNodeWithTag("emptyStateLink").performClick()
 
         rule.onNodeWithText(appContext.getString(R.string.config_add_button))
             .assertIsDisplayed()
