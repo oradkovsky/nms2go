@@ -191,7 +191,8 @@ private fun OverviewRowContent(result: SenderOverview, companyName: String?) {
         when (result.status) {
             SenderOverview.Status.FOUND -> {
                 Text(
-                    text = result.subject ?: stringResource(R.string.overview_no_subject),
+                    text = result.subject?.let { displaySubject(it, result.date) }
+                        ?: stringResource(R.string.overview_no_subject),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
@@ -230,4 +231,24 @@ private fun OverviewRowContent(result: SenderOverview, companyName: String?) {
             }
         }
     }
+}
+
+/**
+ * We no longer append subject with date in " (date)" because date/time is already shown
+ * in the separate Text below subject. Strip trailing date-like parentheses to avoid duplication.
+ */
+private fun displaySubject(subject: String, date: String?): String {
+    if (date.isNullOrBlank()) return subject
+    // Exact match: subject ends with " (date)" where date is the same as displayed below
+    val exactSuffix = " ($date)"
+    if (subject.endsWith(exactSuffix)) {
+        return subject.removeSuffix(exactSuffix)
+    }
+    // Date below is "dd.MM.yyyy HH:mm" but subject may contain only "dd.MM.yyyy"
+    val dateOnly = date.substringBefore(" ")
+    if (dateOnly != date && subject.endsWith(" ($dateOnly)")) {
+        return subject.removeSuffix(" ($dateOnly)")
+    }
+    // Generic fallback: strip trailing "(dd.MM.yyyy...)" or "(dd-MM-yyyy...)" – any date-like parentheses
+    return subject.replace(Regex("""\s*\(\s*\d{2}[.\-]\d{2}[.\-]\d{4}[^)]*\)\s*$"""), "")
 }
