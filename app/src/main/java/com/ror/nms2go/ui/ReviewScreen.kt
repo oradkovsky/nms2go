@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ror.nms2go.ExcelRow
@@ -95,7 +94,7 @@ fun ReviewScreen(
                 onClick = { showConfirm = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(ORDER_BUTTON_TAG),
+                    .debugTestTag(ORDER_BUTTON_TAG),
                 enabled = !sending
             ) {
                 if (sending) {

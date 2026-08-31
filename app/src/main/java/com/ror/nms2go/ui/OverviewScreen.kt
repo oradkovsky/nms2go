@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -92,7 +91,7 @@ fun OverviewScreen(
                 ),
                 modifier = Modifier
                     .padding(end = 2.dp)
-                    .testTag("emptyStateLink"),
+                    .debugTestTag("emptyStateLink"),
                 onClick = { onNavigateToConfig() }
             )
         } else {
