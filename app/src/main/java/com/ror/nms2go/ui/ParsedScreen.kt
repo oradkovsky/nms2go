@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ror.nms2go.ExcelRow
@@ -78,7 +81,7 @@ fun ParsedScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
             text = stringResource(
@@ -90,7 +93,7 @@ fun ParsedScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { newValue ->
@@ -101,13 +104,13 @@ fun ParsedScreen(
             placeholder = { Text(stringResource(R.string.parsed_filter_hint)) },
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.parsed_qty_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         if (filteredWithIndex.isEmpty()) {
             Text(
                 text = stringResource(R.string.parsed_empty),
@@ -137,28 +140,51 @@ fun ParsedScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { page = safePage - 1 },
-                    enabled = safePage > 0
+            Spacer(Modifier.height(4.dp))
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 360.dp
+                val buttonPadding = if (compact) 8.dp else 12.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = stringResource(R.string.parsed_prev))
-                }
-                Text(
-                    text = stringResource(R.string.parsed_page_of, safePage + 1, totalPages),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(
-                    onClick = { page = safePage + 1 },
-                    enabled = safePage < totalPages - 1
-                ) {
-                    Text(text = stringResource(R.string.parsed_next))
+                    TextButton(
+                        onClick = { page = safePage - 1 },
+                        enabled = safePage > 0,
+                        contentPadding = PaddingValues(horizontal = buttonPadding)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.parsed_prev),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.parsed_page_of, safePage + 1, totalPages),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp)
+                    )
+                    TextButton(
+                        onClick = { page = safePage + 1 },
+                        enabled = safePage < totalPages - 1,
+                        contentPadding = PaddingValues(horizontal = buttonPadding)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.parsed_next),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
