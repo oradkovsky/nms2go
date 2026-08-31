@@ -81,12 +81,17 @@ class GmailApiClient(private val outputDirectory: File) {
                 )
                 val payload = message.optJSONObject("payload") ?: JSONObject()
                 val part = GmailAttachmentUtils.firstAttachment(flattenAttachments(payload))
+                val rawDateHeader = headerValue(payload, "Date")
+                val internalDateMillis = message.optString("internalDate").toLongOrNull()
+                // Overview must show actual price date/time, not current date. Use Gmail's internalDate
+                // (when the price email arrived) formatted as dd.MM.yyyy HH:mm.
+                val overviewDate = EmailDateParser.formatForOverview(rawDateHeader, internalDateMillis)
                 val overview = SenderOverview(
                     senderQuery = sender,
                     messageId = messageId,
                     subject = headerValue(payload, "Subject"),
                     from = headerValue(payload, "From"),
-                    date = headerValue(payload, "Date"),
+                    date = overviewDate,
                     hasAttachment = part != null,
                     status = if (part != null) {
                         SenderOverview.Status.FOUND

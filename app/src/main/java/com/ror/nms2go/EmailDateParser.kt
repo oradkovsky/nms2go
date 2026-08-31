@@ -9,6 +9,7 @@ import java.util.Locale
 
 object EmailDateParser {
     private val outputFormat = SimpleDateFormat("dd-MM-yyyy", Locale.US)
+    private val overviewOutputFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
     private val rfc1123 = DateTimeFormatter.RFC_1123_DATE_TIME
 
     private val fallbackPatterns = listOf(
@@ -28,12 +29,29 @@ object EmailDateParser {
      * Returns null if parsing fails, allowing caller to fallback.
      */
     fun formatEmailDate(dateHeader: String?): String? {
+        return formatEmailDateInternal(dateHeader, outputFormat)
+    }
+
+    /**
+     * For overview: returns `dd.MM.yyyy HH:mm` in device locale/timezone – the actual price date/time.
+     * Prefers Gmail `internalDate` (epoch millis when Gmail received the message) as it is the
+     * authoritative price time; falls back to parsing the `Date` header. Never falls back to `Date()`.
+     */
+    fun formatForOverview(dateHeader: String?, internalDateMillis: Long?): String? {
+        // Prefer internalDate – it's the exact time Gmail received the price email
+        if (internalDateMillis != null) {
+            return overviewOutputFormat.format(Date(internalDateMillis))
+        }
+        return formatEmailDateInternal(dateHeader, overviewOutputFormat)
+    }
+
+    private fun formatEmailDateInternal(dateHeader: String?, targetFormat: SimpleDateFormat): String? {
         if (dateHeader.isNullOrBlank()) return null
         val trimmed = dateHeader.trim()
         // Try java.time RFC1123 first (handles most Gmail dates)
         try {
             val zdt = ZonedDateTime.parse(trimmed, rfc1123)
-            return outputFormat.format(Date.from(zdt.toInstant()))
+            return targetFormat.format(Date.from(zdt.toInstant()))
         } catch (_: DateTimeParseException) {
             // fall through
         } catch (_: Exception) {
@@ -45,7 +63,7 @@ object EmailDateParser {
                 val sdf = SimpleDateFormat(pattern, Locale.ENGLISH)
                 sdf.isLenient = true
                 val date = sdf.parse(trimmed) ?: continue
-                return outputFormat.format(date)
+                return targetFormat.format(date)
             } catch (_: Exception) {
             }
         }
@@ -59,7 +77,7 @@ object EmailDateParser {
                     val sdf = SimpleDateFormat(pattern, Locale.ENGLISH)
                     sdf.isLenient = true
                     val date = sdf.parse(withoutDow) ?: continue
-                    return outputFormat.format(date)
+                    return targetFormat.format(date)
                 } catch (_: Exception) {
                 }
             }
