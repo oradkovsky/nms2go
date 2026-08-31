@@ -46,6 +46,7 @@
     <string name="parsed_summary">%1$s · %2$s · %3$d рядків</string>
     <string name="parsed_empty">У цьому файлі не знайдено рядків.</string>
     <string name="parsed_filter_hint">Фільтр за назвою</string>
+    <string name="parsed_filter_clear">Очистити фільтр</string>
     <string name="parsed_page_info">%1$d результатів</string>
     <string name="parsed_page_of">Сторінка %1$d із %2$d</string>
     <string name="parsed_prev">Попередня</string>
