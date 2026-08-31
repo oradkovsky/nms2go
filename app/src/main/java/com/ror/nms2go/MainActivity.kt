@@ -13,8 +13,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import dagger.hilt.android.AndroidEntryPoint
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
@@ -43,6 +44,7 @@ data class OrderItem(
     val sender: SenderEntity?
 )
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
@@ -125,7 +127,7 @@ class MainActivity : ComponentActivity() {
         statusText = getString(R.string.gmail_status_idle)
 
         setContent {
-            val senderViewModel: SenderViewModel = viewModel()
+            val senderViewModel: SenderViewModel = hiltViewModel()
             val senders by senderViewModel.senders.collectAsState()
             val orders by senderViewModel.orders.collectAsState()
             Nms2GoTheme {

@@ -1,21 +1,25 @@
 package com.ror.nms2go.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ror.nms2go.data.AppDatabase
+import com.ror.nms2go.data.OrderDao
 import com.ror.nms2go.data.QrSender
+import com.ror.nms2go.data.SenderDao
 import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SentOrderWithItems
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SenderViewModel(application: Application) : AndroidViewModel(application) {
-    private val senderDao = AppDatabase.getInstance(application).senderDao()
-    private val orderDao = AppDatabase.getInstance(application).orderDao()
+@HiltViewModel
+class SenderViewModel @Inject constructor(
+    private val senderDao: SenderDao,
+    private val orderDao: OrderDao
+) : ViewModel() {
 
     val senders: StateFlow<List<SenderEntity>> = senderDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
