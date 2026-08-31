@@ -62,15 +62,20 @@ object ExcelParser {
         return null
     }
 
-    fun parseFile(file: File, parserPrefix: String? = null): ParsedExcel? {
+    fun parseFile(
+        file: File,
+        parserPrefix: String? = null,
+        dateAsString: String? = null
+    ): ParsedExcel? {
         val prefix = parserPrefix?.takeIf { it.isNotBlank() } ?: supplierPrefix(file.name)
-        return parseWithPrefix(file, prefix) ?: guessParser(file)
+        return parseWithPrefix(file, prefix, dateAsString) ?: guessParser(file, dateAsString)
     }
 
-    private fun parseWithPrefix(file: File, prefix: String?): ParsedExcel? {
+    private fun parseWithPrefix(file: File, prefix: String?, dateAsStringOverride: String? = null): ParsedExcel? {
         if (prefix == null) return null
         val supplier = supplierLabel(prefix) ?: return null
-        val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
+        val dateAsString = dateAsStringOverride
+            ?: SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
         return parseWithAccess(readSheet(file), prefix, supplier, dateAsString)
     }
 
@@ -96,9 +101,10 @@ object ExcelParser {
         return ParsedExcel(supplier, dateAsString, rows)
     }
 
-    private fun guessParser(file: File): ParsedExcel? {
+    private fun guessParser(file: File, dateAsStringOverride: String? = null): ParsedExcel? {
         val access = readSheet(file)
-        val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
+        val dateAsString = dateAsStringOverride
+            ?: SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
         return parserOptions()
             .mapNotNull { (prefix, _) ->
                 val supplier = supplierLabel(prefix) ?: return@mapNotNull null
@@ -223,18 +229,28 @@ object ExcelParser {
         return rows
     }
 
+    // Mirrors BadmExcelConverter.Innerworkings (C#):
+    //  Rows[i][2] -> C_NAME, Rows[i][3] -> C_MANUFACTURE, Rows[i][4] -> C_PRICE,
+    //  Rows[i][9] == "БЕЗ НДС" ? "Ні" : "Так" -> C_VAT_FLAG, Rows[i][1] -> C_CODE (не моріоновський)
+    //  i starts at 4, supplier = "Бадм " + dateAsString
     private fun badm(access: SheetAccess, supplier: String, dateAsString: String): List<ExcelRow> {
         val rows = mutableListOf<ExcelRow>()
-        for (i in 4..access.lastRowNum) {
-            val article = access.text(i, 2) ?: continue
+        var i = 4
+        while (i <= access.lastRowNum) {
+            val article = access.text(i, 2) // C#: result.Tables[0].Rows[i][2]
+            if (article == null) {
+                i++
+                continue
+            }
             rows += ExcelRow(
-                counteragent = "$supplier $dateAsString",
+                counteragent = "$supplier $dateAsString", // C#: "Бадм " + dateAsString
                 article = article,
-                vendor = access.text(i, 3).orEmpty(),
-                price = access.decimal(i, 4),
-                vat = if (access.text(i, 9) == "БЕЗ НДС") "Ні" else "Так",
-                code = access.text(i, 1).orEmpty()
+                vendor = access.text(i, 3).orEmpty(), // C#: Rows[i][3]
+                price = access.decimal(i, 4), // C#: Rows[i][4]
+                vat = if (access.text(i, 9) == "БЕЗ НДС") "Ні" else "Так", // C#: Rows[i][9] == "БЕЗ НДС" ? "Ні" : "Так"
+                code = access.text(i, 1).orEmpty() // C#: Rows[i][1] // не моріоновський
             )
+            i++
         }
         return rows
     }

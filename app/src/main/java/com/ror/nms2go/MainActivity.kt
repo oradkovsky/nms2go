@@ -318,6 +318,7 @@ class MainActivity : ComponentActivity() {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
                 val allRows = mutableListOf<ExcelRow>()
                 val suppliers = linkedSetOf<String>()
+                val emailDates = linkedSetOf<String>()
                 val skipped = mutableListOf<String>()
                 for (item in items) {
                     val file = gmailApiClient.downloadAttachmentForMessage(
@@ -328,7 +329,10 @@ class MainActivity : ComponentActivity() {
                         skipped += item.overview.senderQuery
                         continue
                     }
-                    val parsed = ExcelParser.parseFile(file, item.parser)
+                    // Use date from email header (price date) instead of present day / file lastModified
+                    val emailDate = EmailDateParser.formatEmailDate(item.overview.date)
+                        ?: SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
+                    val parsed = ExcelParser.parseFile(file, item.parser, emailDate)
                     if (parsed == null) {
                         skipped += item.overview.senderQuery
                         continue
@@ -337,6 +341,7 @@ class MainActivity : ComponentActivity() {
                     val company = item.sender?.companyName.orEmpty()
                     allRows += parsed.rows.map { it.copy(receiver = receiver, company = company) }
                     suppliers += parsed.supplier
+                    emailDates += emailDate
                 }
                 runOnUiThread {
                     setIsLoading(false)
@@ -344,7 +349,14 @@ class MainActivity : ComponentActivity() {
                         renderStatus(getString(R.string.order_download_failed))
                         return@runOnUiThread
                     }
-                    val dateAsString = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
+                    // Summary date should also be price date(s), not present day. If multiple distinct dates, show them joined.
+                    val dateAsString = if (emailDates.isEmpty()) {
+                        SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
+                    } else if (emailDates.size == 1) {
+                        emailDates.first()
+                    } else {
+                        emailDates.joinToString(", ")
+                    }
                     parsedExcel = ParsedExcel(
                         supplier = suppliers.joinToString(", "),
                         dateAsString = dateAsString,
