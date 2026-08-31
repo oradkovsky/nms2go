@@ -55,6 +55,11 @@
     <string name="parsed_qty_add">Збільшити кількість</string>
     <string name="parsed_qty_remove">Зменшити кількість</string>
     <string name="parsed_not_in_order">Не в замовленні</string>
+    <string name="quantity_dialog_title">Введіть кількість</string>
+    <string name="quantity_dialog_confirm">OK</string>
+    <string name="quantity_dialog_cancel">Скасувати</string>
+    <string name="quantity_dialog_error_invalid">Введіть число</string>
+    <string name="quantity_dialog_error_range">Максимум 1000</string>
     <string name="review_title">Перегляд замовлення</string>
     <string name="review_summary">Обрано %1$d товарів · всього %2$d одиниць</string>
     <string name="review_empty">Ще не обрано товарів. Скористайтеся кнопками +/− у прайс-листі, щоб вибрати позиції.</string>

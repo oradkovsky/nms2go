@@ -55,6 +55,11 @@
     <string name="parsed_qty_add">Increase quantity</string>
     <string name="parsed_qty_remove">Decrease quantity</string>
     <string name="parsed_not_in_order">Not in order</string>
+    <string name="quantity_dialog_title">Enter quantity</string>
+    <string name="quantity_dialog_confirm">OK</string>
+    <string name="quantity_dialog_cancel">Cancel</string>
+    <string name="quantity_dialog_error_invalid">Enter a number</string>
+    <string name="quantity_dialog_error_range">Max is 1000</string>
     <string name="review_title">Order review</string>
     <string name="review_summary">Chosen %1$d items · %2$d units total</string>
     <string name="review_empty">No items chosen yet. Use the +/− buttons in the price list to select items.</string>

@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -28,17 +30,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -252,6 +260,24 @@ internal fun QuantityStepper(
     quantity: Int,
     onQuantityChange: (Int) -> Unit
 ) {
+    var showDialog by remember { mutableStateOf(false) }
+    var dialogText by remember { mutableStateOf(TextFieldValue("")) }
+    var dialogError by remember { mutableStateOf<String?>(null) }
+    val errorInvalid = stringResource(R.string.quantity_dialog_error_invalid)
+    val errorRange = stringResource(R.string.quantity_dialog_error_range)
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(showDialog) {
+        if (showDialog) {
+            // Ensure dialog is composed before requesting focus
+            kotlinx.coroutines.delay(100)
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     Row(
         modifier = Modifier
             .width(128.dp)
@@ -277,7 +303,16 @@ internal fun QuantityStepper(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(40.dp),
+                .height(40.dp)
+                .clickable {
+                    val text = quantity.toString()
+                    dialogText = TextFieldValue(
+                        text = text,
+                        selection = TextRange(0, text.length)
+                    )
+                    dialogError = null
+                    showDialog = true
+                },
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -299,6 +334,70 @@ internal fun QuantityStepper(
                 contentDescription = stringResource(R.string.parsed_qty_add)
             )
         }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.quantity_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = dialogText,
+                    onValueChange = { newValue ->
+                        // Allow only digits, empty is allowed for editing
+                        val filtered = newValue.text.filter { it.isDigit() }
+                        // Limit to 4 digits to avoid overflow, but validate 0..1000 later
+                        if (filtered.length <= 4) {
+                            val parsed = filtered.toIntOrNull()
+                            dialogError = when {
+                                filtered.isEmpty() -> null
+                                parsed == null -> errorInvalid
+                                parsed > 1000 -> errorRange
+                                else -> null
+                            }
+                            dialogText = newValue.copy(
+                                text = filtered,
+                                selection = TextRange(filtered.length)
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    isError = dialogError != null,
+                    supportingText = {
+                        if (dialogError != null) {
+                            Text(dialogError!!)
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    placeholder = { Text("0") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = dialogText.text.toIntOrNull()
+                        if (parsed != null && parsed in 0..1000) {
+                            onQuantityChange(parsed.coerceIn(0, MAX_QUANTITY))
+                            showDialog = false
+                        } else if (dialogText.text.isEmpty()) {
+                            onQuantityChange(0)
+                            showDialog = false
+                        }
+                    },
+                    enabled = dialogError == null && dialogText.text.toIntOrNull() != null && dialogText.text.toIntOrNull() in 0..1000
+                ) {
+                    Text(stringResource(R.string.quantity_dialog_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(R.string.quantity_dialog_cancel))
+                }
+            }
+        )
     }
 }
 
