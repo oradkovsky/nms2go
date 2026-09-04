@@ -58,28 +58,30 @@ object Destinations {
     const val ORDER_DETAIL = "order_detail/{orderId}"
 }
 
+private const val DRAWER_ANIMATION_DURATION = 300
+
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideInForward(): EnterTransition =
     slideIntoContainer(
         towards = AnimatedContentTransitionScope.SlideDirection.Left,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
     )
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOutForward(): ExitTransition =
     slideOutOfContainer(
         towards = AnimatedContentTransitionScope.SlideDirection.Left,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
     )
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideInBack(): EnterTransition =
     slideIntoContainer(
         towards = AnimatedContentTransitionScope.SlideDirection.Right,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
     )
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOutBack(): ExitTransition =
     slideOutOfContainer(
         towards = AnimatedContentTransitionScope.SlideDirection.Right,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
     )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -148,7 +150,12 @@ fun Nms2GoApp(
                     label = { Text(stringResource(R.string.menu_overview)) },
                     selected = currentRoute == Destinations.OVERVIEW,
                     onClick = {
-                        scope.launch { drawerState.close() }
+                        scope.launch {
+                            drawerState.animateTo(
+                                DrawerValue.Closed,
+                                tween(DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
+                            )
+                        }
                         navController.navigate(Destinations.OVERVIEW) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 inclusive = true
@@ -162,7 +169,12 @@ fun Nms2GoApp(
                     label = { Text(stringResource(R.string.orders_title)) },
                     selected = currentRoute == Destinations.ORDERS,
                     onClick = {
-                        scope.launch { drawerState.close() }
+                        scope.launch {
+                            drawerState.animateTo(
+                                DrawerValue.Closed,
+                                tween(DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
+                            )
+                        }
                         navController.navigate(Destinations.ORDERS) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = true
@@ -177,7 +189,12 @@ fun Nms2GoApp(
                     label = { Text(stringResource(R.string.menu_configuration)) },
                     selected = currentRoute == Destinations.CONFIG,
                     onClick = {
-                        scope.launch { drawerState.close() }
+                        scope.launch {
+                            drawerState.animateTo(
+                                DrawerValue.Closed,
+                                tween(DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
+                            )
+                        }
                         navController.navigate(Destinations.CONFIG) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = true
@@ -233,7 +250,14 @@ fun Nms2GoApp(
                                 )
                             }
                         } else {
-                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            IconButton(onClick = {
+                                scope.launch {
+                                    drawerState.animateTo(
+                                        DrawerValue.Open,
+                                        tween(DRAWER_ANIMATION_DURATION, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                            }) {
                                 Icon(
                                     imageVector = Icons.Filled.Menu,
                                     contentDescription = stringResource(R.string.menu_open)
