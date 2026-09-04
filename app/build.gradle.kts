@@ -9,7 +9,6 @@ plugins {
 }
 
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.util.Properties
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -86,18 +85,6 @@ android {
     }
     ksp {
         arg("room.schemaLocation", "$projectDir/schemas")
-    }
-}
-
-tasks.matching { it.name == "assembleRelease" }.configureEach {
-    doLast {
-        val props = Properties()
-        FileInputStream(versionPropertiesFile).use { props.load(it) }
-        val patch = (props.getProperty("VERSION_PATCH", "0").toIntOrNull() ?: 0) + 1
-        props.setProperty("VERSION_PATCH", patch.toString())
-        FileOutputStream(versionPropertiesFile).use {
-            props.store(it, "Release versioning: bump MAJOR/MINOR manually, PATCH auto-increments on release builds")
-        }
     }
 }
 
