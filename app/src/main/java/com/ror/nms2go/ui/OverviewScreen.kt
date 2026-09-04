@@ -117,11 +117,9 @@ private fun OverviewList(
     onParseItem: (SenderOverview) -> Unit
 ) {
     if (results.isEmpty()) {
-        Text(
-            text = stringResource(R.string.overview_loading_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        // Don't show "Завантаження останніх листів…" when not loading – statusText at the bottom
+        // already communicates idle / auth error. This prevents stuck loading hint after user
+        // dismisses the Google account chooser (auth cancelled) while keeping the error label visible.
         return
     }
 
