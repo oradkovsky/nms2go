@@ -152,7 +152,7 @@ fun ParsedScreen(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().debugTestTag("parsedFilter")
         )
         Spacer(Modifier.height(6.dp))
         Text(
