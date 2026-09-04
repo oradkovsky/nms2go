@@ -97,13 +97,24 @@ fun ParsedScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = stringResource(
+        val summaryText = if (parsed.dateAsString.isBlank()) {
+            // New format: supplier already contains "Vendor (date)" – collapse empty date part
+            stringResource(
+                R.string.parsed_summary,
+                parsed.supplier,
+                "",
+                parsed.rows.size
+            ).replace(" ·  · ", " · ").trim()
+        } else {
+            stringResource(
                 R.string.parsed_summary,
                 parsed.supplier,
                 parsed.dateAsString,
                 parsed.rows.size
-            ),
+            )
+        }
+        Text(
+            text = summaryText,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

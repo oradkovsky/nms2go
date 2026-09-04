@@ -330,8 +330,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
                 val allRows = mutableListOf<ExcelRow>()
-                val suppliers = linkedSetOf<String>()
-                val emailDates = linkedSetOf<String>()
+                val supplierWithDates = linkedMapOf<String, String>()
                 val skipped = mutableListOf<String>()
                 for ((idx, item) in items.withIndex()) {
                     val file = gmailApiClient.downloadAttachmentForMessage(
@@ -343,20 +342,23 @@ class MainActivity : ComponentActivity() {
                         // Still update progress even if no file, so user sees loading for this vendor – only for bulk.
                         if (isBulk) {
                             runOnUiThread {
-                                orderLoadingProgress = suppliers.size to items.size
+                                orderLoadingProgress = supplierWithDates.size to items.size
                             }
                         }
                         continue
                     }
-                    // Use date from email header (price date) instead of present day / file lastModified
-                    val emailDate = EmailDateParser.formatEmailDate(item.overview.date)
-                        ?: SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
+                    // Use price date already shown under Огляд (overview.date = dd.MM.yyyy HH:mm from Gmail internalDate)
+                    // Don't re-parse via EmailDateParser RFC1123 – overview is already formatted, just convert.
+                    val overviewDateStr = item.overview.date
+                    val emailDate = overviewDateStr?.substringBefore(" ")?.trim()?.takeIf {
+                        it.matches(Regex("""\d{2}\.\d{2}\.\d{4}"""))
+                    }?.replace('.', '-') ?: SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
                     val parsed = ExcelParser.parseFile(file, item.parser, emailDate)
                     if (parsed == null) {
                         skipped += item.overview.senderQuery
                         if (isBulk) {
                             runOnUiThread {
-                                orderLoadingProgress = suppliers.size to items.size
+                                orderLoadingProgress = supplierWithDates.size to items.size
                             }
                         }
                         continue
@@ -364,24 +366,17 @@ class MainActivity : ComponentActivity() {
                     val receiver = item.sender?.receiverEmail.orEmpty()
                     val company = item.sender?.companyName.orEmpty()
                     allRows += parsed.rows.map { it.copy(receiver = receiver, company = company) }
-                    suppliers += parsed.supplier
-                    emailDates += emailDate
+                    supplierWithDates.putIfAbsent(parsed.supplier, emailDate)
 
                     // Incremental publish: as soon as next price is read, publish to user.
                     // Only for bulk; single vendor will be published once at the end, no intermediate progress.
                     // Resort (p1) happens in ParsedScreen via sortedWith on filteredWithIndex;
                     // refilter happens via remember(parsed.rows, query) when new rows arrive.
                     if (allRows.isNotEmpty() && isBulk) {
-                        val dateAsStringInc = if (emailDates.isEmpty()) {
-                            SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
-                        } else if (emailDates.size == 1) {
-                            emailDates.first()
-                        } else {
-                            emailDates.joinToString(", ")
-                        }
+                        val supplierWithDateStr = supplierWithDates.entries.joinToString(", ") { "${it.key} (${it.value})" }
                         val incremental = ParsedExcel(
-                            supplier = suppliers.joinToString(", "),
-                            dateAsString = dateAsStringInc,
+                            supplier = supplierWithDateStr,
+                            dateAsString = "",
                             rows = allRows.toList()
                         )
                         val latch = CountDownLatch(1)
@@ -389,12 +384,12 @@ class MainActivity : ComponentActivity() {
                             // First publish triggers Nms2GoApp LaunchedEffect navigation to PARSED;
                             // subsequent publishes update the same screen – ParsedScreen will resort/refilter.
                             parsedExcel = incremental
-                            orderLoadingProgress = suppliers.size to items.size
+                            orderLoadingProgress = supplierWithDates.size to items.size
                             renderStatus(
                                 getString(
                                     R.string.order_downloading_price_lists,
                                     items.size
-                                ) + " (${suppliers.size}/${items.size})"
+                                ) + " (${supplierWithDates.size}/${items.size})"
                             )
                             latch.countDown()
                         }
@@ -415,18 +410,11 @@ class MainActivity : ComponentActivity() {
                         renderStatus(getString(R.string.order_download_failed))
                         return@runOnUiThread
                     }
-                    // Summary date should also be price date(s), not present day. If multiple distinct dates, show them joined.
-                    val dateAsString = if (emailDates.isEmpty()) {
-                        SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
-                    } else if (emailDates.size == 1) {
-                        emailDates.first()
-                    } else {
-                        emailDates.joinToString(", ")
-                    }
+                    val supplierWithDateStr = supplierWithDates.entries.joinToString(", ") { "${it.key} (${it.value})" }
                     // Ensure final state is consistent (covers case where last iteration already published)
                     parsedExcel = ParsedExcel(
-                        supplier = suppliers.joinToString(", "),
-                        dateAsString = dateAsString,
+                        supplier = supplierWithDateStr,
+                        dateAsString = "",
                         rows = allRows.toList()
                     )
                     orderQuantities = emptyMap()
@@ -435,7 +423,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         getString(R.string.order_skipped, skipped.size, skipped.joinToString(", "))
                     }
-                    renderStatus(getString(R.string.order_parsed, allRows.size, suppliers.size, skipNote))
+                    renderStatus(getString(R.string.order_parsed, allRows.size, supplierWithDates.size, skipNote))
                 }
             } catch (e: Exception) {
                 runOnUiThread {
