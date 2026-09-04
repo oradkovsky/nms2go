@@ -106,7 +106,8 @@ fun Nms2GoApp(
     orders: List<SentOrderWithItems>,
     orderSentStamp: Int,
     sendingOrders: Boolean,
-    orderSendError: String?
+    orderSendError: String?,
+    orderLoadingProgress: Pair<Int, Int>? = null
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -302,7 +303,7 @@ fun Nms2GoApp(
                                             }
                                     )
                                 },
-                                enabled = overviewResults.any {
+                                enabled = !loading && overviewResults.any {
                                     it.status == SenderOverview.Status.FOUND
                                 }
                             ) {
@@ -400,7 +401,9 @@ fun Nms2GoApp(
                             parsed = parsed,
                             quantities = orderQuantities,
                             onQuantityChange = onQuantityChange,
-                            onBack = backToOverview
+                            onBack = backToOverview,
+                            isLoading = loading && orderLoadingProgress != null,
+                            orderLoadingProgress = orderLoadingProgress
                         )
                     }
                 }

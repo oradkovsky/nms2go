@@ -113,7 +113,8 @@ class OrderSendFlowTest {
         rule.waitForIdle()
 
         rule.onAllNodesWithTag(ORDER_BUTTON_TAG).assertCountEquals(0)
-        rule.onNodeWithText(appContext.getString(R.string.orders_title)).assertIsDisplayed()
+        // Drawer + TopBar both show orders_title after rename, so 2 nodes in tree (one hidden in drawer)
+        rule.onAllNodesWithText(appContext.getString(R.string.orders_title)).assertCountEquals(2)
         rule.onNodeWithText(appContext.getString(R.string.orders_empty)).assertIsDisplayed()
     }
 
@@ -207,14 +208,15 @@ class OrderSendFlowTest {
         rule.onNodeWithContentDescription(appContext.getString(R.string.review_title)).performClick()
         rule.onNodeWithTag(ORDER_BUTTON_TAG).performClick()
         rule.onNodeWithText(appContext.getString(R.string.review_order_dialog_confirm)).performClick()
-        rule.onNodeWithText(appContext.getString(R.string.orders_title)).assertIsDisplayed()
+        rule.onAllNodesWithText(appContext.getString(R.string.orders_title)).assertCountEquals(2)
 
         rule.onNodeWithContentDescription(appContext.getString(R.string.menu_open)).performClick()
         rule.onNodeWithText(appContext.getString(R.string.menu_overview)).performClick()
         rule.waitForIdle()
 
+        // After returning to OVERVIEW, only drawer (hidden) contains orders_title, so 1 node in tree, none displayed in TopBar
         rule.onAllNodesWithText(appContext.getString(R.string.orders_title))
-            .assertCountEquals(0)
+            .assertCountEquals(1)
         rule.onNodeWithText(appContext.getString(R.string.overview_intro)).assertIsDisplayed()
         assertEquals(callsAfterStart + 1, loadCalls)
     }

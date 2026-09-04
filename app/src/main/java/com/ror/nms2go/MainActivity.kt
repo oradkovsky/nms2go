@@ -34,6 +34,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
@@ -113,6 +114,7 @@ class MainActivity : ComponentActivity() {
     private var orderSentStamp by mutableStateOf(0)
     private var sendingOrders by mutableStateOf(false)
     private var orderSendError by mutableStateOf<String?>(null)
+    private var orderLoadingProgress by mutableStateOf<Pair<Int, Int>?>(null)
 
     private fun failSend(message: String) {
         sendingOrders = false
@@ -142,7 +144,10 @@ class MainActivity : ComponentActivity() {
                     overviewResults = overviewResults,
                     onLoad = { loadOverview(senders) },
                     parsedExcel = parsedExcel,
-                    onParseItem = { _, _ -> orderOverview(orderItemsFor(senders)) },
+                    onParseItem = { overview, parser ->
+                        val sender = senders.firstOrNull { it.email == overview.senderQuery }
+                        orderOverview(listOf(OrderItem(overview, parser, sender)))
+                    },
                     onOrder = { items -> orderOverview(items) },
                     onSendOrders = {
                     sendOrders(senders) {
@@ -152,6 +157,7 @@ class MainActivity : ComponentActivity() {
                     onDismissParsed = {
                         parsedExcel = null
                         orderQuantities = emptyMap()
+                        orderLoadingProgress = null
                     },
                     orderQuantities = orderQuantities,
                     onQuantityChange = { index, quantity ->
@@ -160,7 +166,8 @@ class MainActivity : ComponentActivity() {
                     orders = orders,
                     orderSentStamp = orderSentStamp,
                     sendingOrders = sendingOrders,
-                    orderSendError = orderSendError
+                    orderSendError = orderSendError,
+                    orderLoadingProgress = orderLoadingProgress
                 )
             }
         }
@@ -297,6 +304,7 @@ class MainActivity : ComponentActivity() {
         }
         parsedExcel = null
         orderQuantities = emptyMap()
+        orderLoadingProgress = null
         renderStatus(getString(R.string.gmail_requesting_access))
         authorizeThen { result -> consumeOrderAuthorization(result, items) }
     }
@@ -313,6 +321,11 @@ class MainActivity : ComponentActivity() {
         }
 
         renderStatus(getString(R.string.order_downloading_price_lists, items.size))
+        // Init progress only for bulk (items.size > 1) – single vendor doesn't need progressive indicator.
+        val isBulk = items.size > 1
+        if (isBulk) {
+            orderLoadingProgress = 0 to items.size
+        }
         worker.execute {
             try {
                 val gmailApiClient = GmailApiClient(attachmentDirectory())
@@ -320,13 +333,19 @@ class MainActivity : ComponentActivity() {
                 val suppliers = linkedSetOf<String>()
                 val emailDates = linkedSetOf<String>()
                 val skipped = mutableListOf<String>()
-                for (item in items) {
+                for ((idx, item) in items.withIndex()) {
                     val file = gmailApiClient.downloadAttachmentForMessage(
                         item.overview.messageId.orEmpty(),
                         accessToken
                     )
                     if (file == null) {
                         skipped += item.overview.senderQuery
+                        // Still update progress even if no file, so user sees loading for this vendor – only for bulk.
+                        if (isBulk) {
+                            runOnUiThread {
+                                orderLoadingProgress = suppliers.size to items.size
+                            }
+                        }
                         continue
                     }
                     // Use date from email header (price date) instead of present day / file lastModified
@@ -335,6 +354,11 @@ class MainActivity : ComponentActivity() {
                     val parsed = ExcelParser.parseFile(file, item.parser, emailDate)
                     if (parsed == null) {
                         skipped += item.overview.senderQuery
+                        if (isBulk) {
+                            runOnUiThread {
+                                orderLoadingProgress = suppliers.size to items.size
+                            }
+                        }
                         continue
                     }
                     val receiver = item.sender?.receiverEmail.orEmpty()
@@ -342,9 +366,51 @@ class MainActivity : ComponentActivity() {
                     allRows += parsed.rows.map { it.copy(receiver = receiver, company = company) }
                     suppliers += parsed.supplier
                     emailDates += emailDate
+
+                    // Incremental publish: as soon as next price is read, publish to user.
+                    // Only for bulk; single vendor will be published once at the end, no intermediate progress.
+                    // Resort (p1) happens in ParsedScreen via sortedWith on filteredWithIndex;
+                    // refilter happens via remember(parsed.rows, query) when new rows arrive.
+                    if (allRows.isNotEmpty() && isBulk) {
+                        val dateAsStringInc = if (emailDates.isEmpty()) {
+                            SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
+                        } else if (emailDates.size == 1) {
+                            emailDates.first()
+                        } else {
+                            emailDates.joinToString(", ")
+                        }
+                        val incremental = ParsedExcel(
+                            supplier = suppliers.joinToString(", "),
+                            dateAsString = dateAsStringInc,
+                            rows = allRows.toList()
+                        )
+                        val latch = CountDownLatch(1)
+                        runOnUiThread {
+                            // First publish triggers Nms2GoApp LaunchedEffect navigation to PARSED;
+                            // subsequent publishes update the same screen – ParsedScreen will resort/refilter.
+                            parsedExcel = incremental
+                            orderLoadingProgress = suppliers.size to items.size
+                            renderStatus(
+                                getString(
+                                    R.string.order_downloading_price_lists,
+                                    items.size
+                                ) + " (${suppliers.size}/${items.size})"
+                            )
+                            latch.countDown()
+                        }
+                        latch.await()
+                        // Ensure user lands on PARSED with at least one vendor visible before next vendor
+                        // starts loading – keeps incremental perceptible when vendors are 2 and fast.
+                        if (idx == 0) {
+                            Thread.sleep(900)
+                        }
+                    }
                 }
                 runOnUiThread {
                     setIsLoading(false)
+                    if (isBulk) {
+                        orderLoadingProgress = null
+                    }
                     if (allRows.isEmpty()) {
                         renderStatus(getString(R.string.order_download_failed))
                         return@runOnUiThread
@@ -357,10 +423,11 @@ class MainActivity : ComponentActivity() {
                     } else {
                         emailDates.joinToString(", ")
                     }
+                    // Ensure final state is consistent (covers case where last iteration already published)
                     parsedExcel = ParsedExcel(
                         supplier = suppliers.joinToString(", "),
                         dateAsString = dateAsString,
-                        rows = allRows
+                        rows = allRows.toList()
                     )
                     orderQuantities = emptyMap()
                     val skipNote = if (skipped.isEmpty()) {
@@ -373,6 +440,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     setIsLoading(false)
+                    orderLoadingProgress = null
                     Log.w(TAG, "Order download or parse failed", e)
                     FirebaseCrashlytics.getInstance().recordException(e)
                     renderStatus(getString(R.string.order_parse_failed, e.localizedMessage.orEmpty()))

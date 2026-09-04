@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -65,7 +66,9 @@ fun ParsedScreen(
     parsed: ParsedExcel,
     quantities: Map<Int, Int>,
     onQuantityChange: (index: Int, quantity: Int) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isLoading: Boolean = false,
+    orderLoadingProgress: Pair<Int, Int>? = null
 ) {
     BackHandler { onBack() }
 
@@ -105,6 +108,18 @@ fun ParsedScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
+        if (isLoading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            orderLoadingProgress?.let { (loaded, total) ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (total > 0) "Завантажено $loaded/$total постачальників, завантаження..." else "Завантаження...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { newValue ->
