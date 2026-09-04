@@ -3,8 +3,8 @@
     <string name="menu_open">Відкрити меню</string>
     <string name="menu_overview">Огляд</string>
     <string name="menu_configuration">Налаштування</string>
-    <string name="menu_orders">Замовлення</string>
-    <string name="orders_title">Надіслані замовлення</string>
+    <string name="menu_orders">Надіслані Замовлення</string>
+    <string name="orders_title">Надіслані Замовлення</string>
     <string name="orders_empty">Ще немає надісланих замовлень.</string>
     <string name="orders_empty_hint">Замовлення, які ви надсилаєте з екрана перегляду, з\'являться тут.</string>
     <string name="orders_count">%1$d замовлень</string>

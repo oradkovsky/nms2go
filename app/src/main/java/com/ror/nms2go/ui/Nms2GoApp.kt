@@ -159,7 +159,7 @@ fun Nms2GoApp(
                     icon = { Icon(Icons.Filled.Home, contentDescription = null) }
                 )
                 NavigationDrawerItem(
-                    label = { Text(stringResource(R.string.menu_orders)) },
+                    label = { Text(stringResource(R.string.orders_title)) },
                     selected = currentRoute == Destinations.ORDERS,
                     onClick = {
                         scope.launch { drawerState.close() }

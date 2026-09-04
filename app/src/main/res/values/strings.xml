@@ -3,7 +3,7 @@
     <string name="menu_open">Open menu</string>
     <string name="menu_overview">Overview</string>
     <string name="menu_configuration">Configuration</string>
-    <string name="menu_orders">Orders</string>
+    <string name="menu_orders">Sent orders</string>
     <string name="orders_title">Sent orders</string>
     <string name="orders_empty">No orders sent yet.</string>
     <string name="orders_empty_hint">Orders you send from the review screen will appear here.</string>
