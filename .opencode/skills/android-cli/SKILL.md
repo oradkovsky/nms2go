@@ -44,6 +44,22 @@ For more information on interacting with running devices, see [here](references/
 ## Running journey tests
 For more information on running journeys, see [here](references/journeys.md)
 
+## Running instrumented / UI tests
+
+Run device-based tests through the project build system. For example:
+
+```
+android build '?app:connectedDebugAndroidTest' -- --console=plain
+```
+
+Before running, check the target device's free storage. APK installation fails with `INSTALL_FAILED_INSUFFICIENT_STORAGE` before any tests execute when the device is nearly full:
+
+- Confirm the device: `adb devices -l`
+- Check free space: `adb shell df -h /data`
+- Compare against the combined app + test APK sizes under `app/build/outputs/apk/**/*.apk`, leaving headroom for install overhead.
+- Free space when low with `adb shell cmd package trim-caches 2G`, uninstall stale packages (`adb shell pm list packages`, then `adb uninstall <package>`), and remove large files from `/data/local/tmp`.
+- Recheck `df -h /data` before rerunning. Do not repeatedly retry the test task without fixing storage.
+
 ## Doc searching
 The `docs` command searches authoritative, high-quality Android developer documentation in the Android Knowledge Base.
 By providing a few keywords, this tool will return high quality articles that contain examples or guidance on how to use Android APIs or libraries.
