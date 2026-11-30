@@ -51,11 +51,11 @@ class ConfigDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val originalEmail: String? =
+    private val originalSenderInboundEmail: String? =
         savedStateHandle.get<String>(DestinationArgs.SENDER_EMAIL)?.takeIf { it.isNotBlank() }
 
     private val _uiState: MutableStateFlow<ConfigDetailUiState> = MutableStateFlow(
-        if (originalEmail == null) {
+        if (originalSenderInboundEmail == null) {
             ConfigDetailUiState.Content(ConfigDetailItem(), isEditing = false)
         } else {
             ConfigDetailUiState.Loading
@@ -64,9 +64,9 @@ class ConfigDetailViewModel @Inject constructor(
     val uiState: StateFlow<ConfigDetailUiState> = _uiState.asStateFlow()
 
     init {
-        if (originalEmail != null) {
+        if (originalSenderInboundEmail != null) {
             viewModelScope.launch {
-                val entity = senderRepository.getByEmail(originalEmail)
+                val entity = senderRepository.getByEmail(originalSenderInboundEmail)
                 _uiState.value = if (entity == null) {
                     ConfigDetailUiState.NotFound
                 } else {
@@ -91,7 +91,7 @@ class ConfigDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             saveSenderUseCase(
-                inboundEmailBeforeChange = originalEmail,
+                inboundEmailBeforeChange = originalSenderInboundEmail,
                 companyName = item.company,
                 inboundEmail = item.inboundEmail,
                 outboundEmail = item.outboundEmail,
