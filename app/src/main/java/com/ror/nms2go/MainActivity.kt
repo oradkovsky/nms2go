@@ -10,18 +10,18 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import com.ror.nms2go.analytics.Analytics
 import com.ror.nms2go.data.GmailAuthManager
-import com.ror.nms2go.utils.AppLog
-import com.ror.nms2go.ui.OrderWorkflowViewModel
 import com.ror.nms2go.ui.Nms2GoApp
+import com.ror.nms2go.ui.OrderWorkflowViewModel
 import com.ror.nms2go.ui.theme.Nms2GoTheme
+import com.ror.nms2go.utils.AppLog
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val workflow by workflowViewModel.uiState.collectAsState()
+            val workflow by workflowViewModel.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(Unit) {
                 authManager.authorizationRequests.collect { requestAuthorization() }

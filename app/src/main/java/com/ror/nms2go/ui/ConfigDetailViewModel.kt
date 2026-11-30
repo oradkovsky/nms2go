@@ -1,5 +1,6 @@
 package com.ror.nms2go.ui
 
+import android.util.Patterns
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,6 +31,13 @@ sealed interface ConfigDetailUiState {
     data object Loading : ConfigDetailUiState
     data class Content(val item: ConfigDetailItem, val isEditing: Boolean) : ConfigDetailUiState
     data object NotFound : ConfigDetailUiState
+}
+
+data class ConfigValidationErrors(
+    val inboundEmail: Boolean = false,
+    val outboundEmail: Boolean = false
+) {
+    val hasErrors: Boolean get() = inboundEmail || outboundEmail
 }
 
 @HiltViewModel
@@ -64,23 +72,24 @@ class ConfigDetailViewModel @Inject constructor(
         }
     }
 
-    fun save(
-        companyName: String,
-        email: String,
-        receiverEmail: String,
-        parser: String,
-        skipKeywords: String = ""
-    ) {
+    fun save(item: ConfigDetailItem): ConfigValidationErrors {
+        val errors = ConfigValidationErrors(
+            inboundEmail = !isValidEmail(item.inboundEmail),
+            outboundEmail = item.outboundEmail.isNotBlank() && !isValidEmail(item.outboundEmail)
+        )
+        if (errors.hasErrors) return errors
+
         viewModelScope.launch {
             saveSenderUseCase(
                 inboundEmailBeforeChange = originalEmail,
-                companyName = companyName,
-                inboundEmail = email,
-                outboundEmail = receiverEmail,
-                parser = parser,
-                skipKeywords = skipKeywords
+                companyName = item.company,
+                inboundEmail = item.inboundEmail,
+                outboundEmail = item.outboundEmail,
+                parser = item.parser,
+                skipKeywords = item.skipKeywords
             )
         }
+        return errors
     }
 
     fun delete(email: String) {
@@ -96,4 +105,7 @@ class ConfigDetailViewModel @Inject constructor(
         parser = parser,
         skipKeywords = skipKeywords
     )
+
+    private fun isValidEmail(value: String): Boolean =
+        Patterns.EMAIL_ADDRESS.matcher(value.trim()).matches()
 }

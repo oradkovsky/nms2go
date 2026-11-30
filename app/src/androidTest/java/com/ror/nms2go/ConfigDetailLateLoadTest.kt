@@ -3,11 +3,12 @@ package com.ror.nms2go
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.ror.nms2go.ui.ConfigDetailItem
 import com.ror.nms2go.ui.ConfigDetailScreen
 import com.ror.nms2go.ui.ConfigDetailUiState
+import com.ror.nms2go.ui.ConfigValidationErrors
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -30,8 +31,7 @@ class ConfigDetailLateLoadTest {
             val state by uiState.collectAsState()
             ConfigDetailScreen(
                 uiState = state,
-                onAdd = { _, _, _, _, _ -> },
-                onUpdate = { _, _, _, _, _, _ -> },
+                onSave = { ConfigValidationErrors() },
                 onDelete = {},
                 onBack = {}
             )
@@ -61,8 +61,7 @@ class ConfigDetailLateLoadTest {
         rule.setContent {
             ConfigDetailScreen(
                 uiState = ConfigDetailUiState.Loading,
-                onAdd = { _, _, _, _, _ -> },
-                onUpdate = { _, _, _, _, _, _ -> },
+                onSave = { ConfigValidationErrors() },
                 onDelete = {},
                 onBack = {}
             )
