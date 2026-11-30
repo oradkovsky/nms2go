@@ -72,27 +72,21 @@ class ConfigDetailViewModel @Inject constructor(
         }
     }
 
-    fun save(
-        companyName: String,
-        email: String,
-        receiverEmail: String,
-        parser: String,
-        skipKeywords: String = ""
-    ): ConfigValidationErrors {
+    fun save(item: ConfigDetailItem): ConfigValidationErrors {
         val errors = ConfigValidationErrors(
-            inboundEmail = !isValidEmail(email),
-            outboundEmail = receiverEmail.isNotBlank() && !isValidEmail(receiverEmail)
+            inboundEmail = !isValidEmail(item.inboundEmail),
+            outboundEmail = item.outboundEmail.isNotBlank() && !isValidEmail(item.outboundEmail)
         )
         if (errors.hasErrors) return errors
 
         viewModelScope.launch {
             saveSenderUseCase(
                 inboundEmailBeforeChange = originalEmail,
-                companyName = companyName,
-                inboundEmail = email,
-                outboundEmail = receiverEmail,
-                parser = parser,
-                skipKeywords = skipKeywords
+                companyName = item.company,
+                inboundEmail = item.inboundEmail,
+                outboundEmail = item.outboundEmail,
+                parser = item.parser,
+                skipKeywords = item.skipKeywords
             )
         }
         return errors

@@ -129,10 +129,7 @@ fun Nms2GoNavHost(
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             ConfigDetailScreen(
                 uiState = uiState,
-                onAdd = viewModel::save,
-                onUpdate = { _, company, email, receiver, parser, skipKeywords ->
-                    viewModel.save(company, email, receiver, parser, skipKeywords)
-                },
+                onSave = viewModel::save,
                 onDelete = { email -> viewModel.delete(email) },
                 onBack = { navController.popBackStack() }
             )

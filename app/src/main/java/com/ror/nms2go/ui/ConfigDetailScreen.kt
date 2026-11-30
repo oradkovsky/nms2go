@@ -46,8 +46,7 @@ import com.ror.nms2go.ui.theme.ThemedPreview
 @Composable
 fun ConfigDetailScreen(
     uiState: ConfigDetailUiState,
-    onAdd: (String, String, String, String, String) -> ConfigValidationErrors,
-    onUpdate: (String, String, String, String, String, String) -> ConfigValidationErrors,
+    onSave: (ConfigDetailItem) -> ConfigValidationErrors,
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -74,8 +73,7 @@ fun ConfigDetailScreen(
             DetailForm(
                 item = uiState.item,
                 isEditing = uiState.isEditing,
-                onAdd = onAdd,
-                onUpdate = onUpdate,
+                onSave = onSave,
                 onDelete = onDelete,
                 onBack = onBack
             )
@@ -87,8 +85,7 @@ fun ConfigDetailScreen(
 private fun DetailForm(
     item: ConfigDetailItem,
     isEditing: Boolean,
-    onAdd: (String, String, String, String, String) -> ConfigValidationErrors,
-    onUpdate: (String, String, String, String, String, String) -> ConfigValidationErrors,
+    onSave: (ConfigDetailItem) -> ConfigValidationErrors,
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -174,18 +171,15 @@ private fun DetailForm(
         ) {
             OutlinedButton(
                 onClick = {
-                    val errors = if (isEditing) {
-                        onUpdate(
-                            item.inboundEmail,
-                            company,
-                            inboundEmail,
-                            outboundEmail,
-                            parser,
-                            skipKeywords
+                    val errors = onSave(
+                        ConfigDetailItem(
+                            company = company,
+                            inboundEmail = inboundEmail,
+                            outboundEmail = outboundEmail,
+                            parser = parser,
+                            skipKeywords = skipKeywords
                         )
-                    } else {
-                        onAdd(company, inboundEmail, outboundEmail, parser, skipKeywords)
-                    }
+                    )
                     inboundEmailError = errors.inboundEmail
                     outboundEmailError = errors.outboundEmail
                     if (!errors.hasErrors) onBack()
@@ -248,8 +242,7 @@ private fun ConfigDetailScreenEditPreview() {
                 ),
                 isEditing = true
             ),
-            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
-            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
+            onSave = { ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
@@ -262,8 +255,7 @@ private fun ConfigDetailScreenLoadingPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Loading,
-            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
-            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
+            onSave = { ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
@@ -276,8 +268,7 @@ private fun ConfigDetailScreenAddPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Content(ConfigDetailItem(), isEditing = false),
-            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
-            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
+            onSave = { ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
@@ -290,8 +281,7 @@ private fun ConfigDetailScreenNotFoundPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.NotFound,
-            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
-            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
+            onSave = { ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
