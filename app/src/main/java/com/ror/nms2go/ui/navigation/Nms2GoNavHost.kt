@@ -130,6 +130,7 @@ fun Nms2GoNavHost(
             ConfigDetailScreen(
                 uiState = uiState,
                 onSave = viewModel::save,
+                onClearValidationErrors = viewModel::clearValidationErrors,
                 onDelete = { email -> viewModel.delete(email) },
                 onBack = { navController.popBackStack() }
             )
