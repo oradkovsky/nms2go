@@ -1,5 +1,6 @@
 package com.ror.nms2go.ui
 
+import android.util.Patterns
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,6 +31,13 @@ sealed interface ConfigDetailUiState {
     data object Loading : ConfigDetailUiState
     data class Content(val item: ConfigDetailItem, val isEditing: Boolean) : ConfigDetailUiState
     data object NotFound : ConfigDetailUiState
+}
+
+data class ConfigValidationErrors(
+    val inboundEmail: Boolean = false,
+    val outboundEmail: Boolean = false
+) {
+    val hasErrors: Boolean get() = inboundEmail || outboundEmail
 }
 
 @HiltViewModel
@@ -70,7 +78,13 @@ class ConfigDetailViewModel @Inject constructor(
         receiverEmail: String,
         parser: String,
         skipKeywords: String = ""
-    ) {
+    ): ConfigValidationErrors {
+        val errors = ConfigValidationErrors(
+            inboundEmail = !isValidEmail(email),
+            outboundEmail = receiverEmail.isNotBlank() && !isValidEmail(receiverEmail)
+        )
+        if (errors.hasErrors) return errors
+
         viewModelScope.launch {
             saveSenderUseCase(
                 inboundEmailBeforeChange = originalEmail,
@@ -81,6 +95,7 @@ class ConfigDetailViewModel @Inject constructor(
                 skipKeywords = skipKeywords
             )
         }
+        return errors
     }
 
     fun delete(email: String) {
@@ -96,4 +111,7 @@ class ConfigDetailViewModel @Inject constructor(
         parser = parser,
         skipKeywords = skipKeywords
     )
+
+    private fun isValidEmail(value: String): Boolean =
+        Patterns.EMAIL_ADDRESS.matcher(value.trim()).matches()
 }

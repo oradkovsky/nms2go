@@ -46,8 +46,8 @@ import com.ror.nms2go.ui.theme.ThemedPreview
 @Composable
 fun ConfigDetailScreen(
     uiState: ConfigDetailUiState,
-    onAdd: (String, String, String, String, String) -> Unit,
-    onUpdate: (String, String, String, String, String, String) -> Unit,
+    onAdd: (String, String, String, String, String) -> ConfigValidationErrors,
+    onUpdate: (String, String, String, String, String, String) -> ConfigValidationErrors,
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -87,8 +87,8 @@ fun ConfigDetailScreen(
 private fun DetailForm(
     item: ConfigDetailItem,
     isEditing: Boolean,
-    onAdd: (String, String, String, String, String) -> Unit,
-    onUpdate: (String, String, String, String, String, String) -> Unit,
+    onAdd: (String, String, String, String, String) -> ConfigValidationErrors,
+    onUpdate: (String, String, String, String, String, String) -> ConfigValidationErrors,
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -98,6 +98,8 @@ private fun DetailForm(
     var outboundEmail by rememberSaveable(item.inboundEmail) { mutableStateOf(item.outboundEmail) }
     var parser by rememberSaveable(item.inboundEmail) { mutableStateOf(item.parser) }
     var skipKeywords by rememberSaveable(item.inboundEmail) { mutableStateOf(item.skipKeywords) }
+    var inboundEmailError by rememberSaveable(item.inboundEmail) { mutableStateOf(false) }
+    var outboundEmailError by rememberSaveable(item.outboundEmail) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -116,19 +118,37 @@ private fun DetailForm(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = inboundEmail,
-            onValueChange = { inboundEmail = it },
+            onValueChange = {
+                inboundEmail = it
+                inboundEmailError = false
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.config_sender_label)) },
             singleLine = true,
+            isError = inboundEmailError,
+            supportingText = if (inboundEmailError) {
+                { Text(stringResource(R.string.config_email_invalid)) }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = outboundEmail,
-            onValueChange = { outboundEmail = it },
+            onValueChange = {
+                outboundEmail = it
+                outboundEmailError = false
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.config_receiver_label)) },
             singleLine = true,
+            isError = outboundEmailError,
+            supportingText = if (outboundEmailError) {
+                { Text(stringResource(R.string.config_email_invalid)) }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
 
@@ -154,7 +174,7 @@ private fun DetailForm(
         ) {
             OutlinedButton(
                 onClick = {
-                    if (isEditing) {
+                    val errors = if (isEditing) {
                         onUpdate(
                             item.inboundEmail,
                             company,
@@ -166,9 +186,11 @@ private fun DetailForm(
                     } else {
                         onAdd(company, inboundEmail, outboundEmail, parser, skipKeywords)
                     }
-                    onBack()
+                    inboundEmailError = errors.inboundEmail
+                    outboundEmailError = errors.outboundEmail
+                    if (!errors.hasErrors) onBack()
                 },
-                enabled = company.isNotBlank() && inboundEmail.isNotBlank(),
+                enabled = company.isNotBlank(),
                 modifier = Modifier.weight(1f, fill = false)
             ) {
                 Icon(
@@ -226,8 +248,8 @@ private fun ConfigDetailScreenEditPreview() {
                 ),
                 isEditing = true
             ),
-            onAdd = { _, _, _, _, _ -> },
-            onUpdate = { _, _, _, _, _, _ -> },
+            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
+            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
@@ -240,8 +262,8 @@ private fun ConfigDetailScreenLoadingPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Loading,
-            onAdd = { _, _, _, _, _ -> },
-            onUpdate = { _, _, _, _, _, _ -> },
+            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
+            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
@@ -254,8 +276,8 @@ private fun ConfigDetailScreenAddPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Content(ConfigDetailItem(), isEditing = false),
-            onAdd = { _, _, _, _, _ -> },
-            onUpdate = { _, _, _, _, _, _ -> },
+            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
+            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
@@ -268,8 +290,8 @@ private fun ConfigDetailScreenNotFoundPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.NotFound,
-            onAdd = { _, _, _, _, _ -> },
-            onUpdate = { _, _, _, _, _, _ -> },
+            onAdd = { _, _, _, _, _ -> ConfigValidationErrors() },
+            onUpdate = { _, _, _, _, _, _ -> ConfigValidationErrors() },
             onDelete = {},
             onBack = {}
         )
