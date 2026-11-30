@@ -129,6 +129,7 @@ fun Nms2GoNavHost(
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             ConfigDetailScreen(
                 uiState = uiState,
+                canSave = viewModel::canSave,
                 onSave = viewModel::save,
                 onClearValidationErrors = viewModel::clearValidationErrors,
                 onDelete = { email -> viewModel.delete(email) },

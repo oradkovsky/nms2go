@@ -46,6 +46,7 @@ import com.ror.nms2go.ui.theme.ThemedPreview
 @Composable
 fun ConfigDetailScreen(
     uiState: ConfigDetailUiState,
+    canSave: (ConfigDetailItem) -> Boolean,
     onSave: (ConfigDetailItem) -> Boolean,
     onClearValidationErrors: () -> Unit,
     onDelete: (String) -> Unit,
@@ -74,6 +75,7 @@ fun ConfigDetailScreen(
             DetailForm(
                 item = uiState.item,
                 isEditing = uiState.isEditing,
+                canSave = canSave,
                 validationErrors = uiState.validationErrors,
                 onSave = onSave,
                 onClearValidationErrors = onClearValidationErrors,
@@ -88,18 +90,25 @@ fun ConfigDetailScreen(
 private fun DetailForm(
     item: ConfigDetailItem,
     isEditing: Boolean,
+    canSave: (ConfigDetailItem) -> Boolean,
     validationErrors: ConfigValidationErrors,
     onSave: (ConfigDetailItem) -> Boolean,
     onClearValidationErrors: () -> Unit,
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    // Keyed on the item email so fields re-initialize if a different item arrives.
-    var company by rememberSaveable(item.inboundEmail) { mutableStateOf(item.company) }
+    var company by rememberSaveable(item.company) { mutableStateOf(item.company) }
     var inboundEmail by rememberSaveable(item.inboundEmail) { mutableStateOf(item.inboundEmail) }
-    var outboundEmail by rememberSaveable(item.inboundEmail) { mutableStateOf(item.outboundEmail) }
-    var parser by rememberSaveable(item.inboundEmail) { mutableStateOf(item.parser) }
-    var skipKeywords by rememberSaveable(item.inboundEmail) { mutableStateOf(item.skipKeywords) }
+    var outboundEmail by rememberSaveable(item.outboundEmail) { mutableStateOf(item.outboundEmail) }
+    var parser by rememberSaveable(item.parser) { mutableStateOf(item.parser) }
+    var skipKeywords by rememberSaveable(item.skipKeywords) { mutableStateOf(item.skipKeywords) }
+    val editedItem = item.copy(
+        company = company,
+        inboundEmail = inboundEmail,
+        outboundEmail = outboundEmail,
+        parser = parser,
+        skipKeywords = skipKeywords
+    )
 
     Column(
         modifier = Modifier
@@ -174,18 +183,10 @@ private fun DetailForm(
         ) {
             OutlinedButton(
                 onClick = {
-                    val saved = onSave(
-                        ConfigDetailItem(
-                            company = company,
-                            inboundEmail = inboundEmail,
-                            outboundEmail = outboundEmail,
-                            parser = parser,
-                            skipKeywords = skipKeywords
-                        )
-                    )
+                    val saved = onSave(editedItem)
                     if (saved) onBack()
                 },
-                enabled = company.isNotBlank(),
+                enabled = canSave(editedItem),
                 modifier = Modifier.weight(1f, fill = false)
             ) {
                 Icon(
@@ -243,6 +244,7 @@ private fun ConfigDetailScreenEditPreview() {
                 ),
                 isEditing = true
             ),
+            canSave = { true },
             onSave = { true },
             onClearValidationErrors = {},
             onDelete = {},
@@ -257,6 +259,7 @@ private fun ConfigDetailScreenLoadingPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Loading,
+            canSave = { true },
             onSave = { true },
             onClearValidationErrors = {},
             onDelete = {},
@@ -271,6 +274,7 @@ private fun ConfigDetailScreenAddPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Content(ConfigDetailItem(), isEditing = false),
+            canSave = { true },
             onSave = { true },
             onClearValidationErrors = {},
             onDelete = {},
@@ -285,6 +289,7 @@ private fun ConfigDetailScreenNotFoundPreview() {
     ThemedPreview {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.NotFound,
+            canSave = { true },
             onSave = { true },
             onClearValidationErrors = {},
             onDelete = {},

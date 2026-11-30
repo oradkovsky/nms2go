@@ -63,6 +63,12 @@ class ConfigDetailViewModel @Inject constructor(
     )
     val uiState: StateFlow<ConfigDetailUiState> = _uiState.asStateFlow()
 
+    fun canSave(item: ConfigDetailItem): Boolean {
+        if (item.company.isBlank()) return false
+        val state = _uiState.value as? ConfigDetailUiState.Content ?: return false
+        return !state.isEditing || item != state.item
+    }
+
     init {
         if (originalSenderInboundEmail != null) {
             viewModelScope.launch {
