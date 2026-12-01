@@ -2,11 +2,7 @@ package com.ror.nms2go.ui.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -22,8 +18,7 @@ import com.ror.nms2go.ui.OrdersHistoryScreen
 import com.ror.nms2go.ui.OverviewScreenRoute
 import com.ror.nms2go.ui.ParsedScreenRoute
 import com.ror.nms2go.ui.QrScanScreenRoute
-import com.ror.nms2go.ui.ReviewScreen
-import com.ror.nms2go.ui.ReviewViewModel
+import com.ror.nms2go.ui.ReviewScreenRoute
 
 @Composable
 fun Nms2GoNavHost(
@@ -113,29 +108,11 @@ fun Nms2GoNavHost(
             )
         }
         composable(Destinations.REVIEW) {
-            val reviewViewModel =
-                hiltViewModel<ReviewViewModel, ReviewViewModel.Factory>(
-                    creationCallback = { factory ->
-                        factory.create(parsedExcel, orderQuantities)
-                    }
-                )
-            val reviewUiState by reviewViewModel.uiState.collectAsState()
-            LaunchedEffect(reviewViewModel) {
-                reviewViewModel.quantityChangeEvent.collect { (index, qty) ->
-                    onQuantityChange(index, qty)
-                }
-            }
-            LaunchedEffect(reviewViewModel) {
-                reviewViewModel.orderSent.collect {
-                    onOrderSent()
-                }
-            }
-            ReviewScreen(
-                uiState = reviewUiState,
-                onQuantityChange = reviewViewModel::onQuantityChange,
-                onOrderRequested = reviewViewModel::onOrderRequested,
-                onConfirmOrder = reviewViewModel::onConfirmOrder,
-                onDismissConfirm = reviewViewModel::onDismissConfirm,
+            ReviewScreenRoute(
+                parsedExcel = parsedExcel,
+                orderQuantities = orderQuantities,
+                onQuantityChange = onQuantityChange,
+                onOrderSent = onOrderSent,
                 onBack = { navController.popBackStack() }
             )
         }
