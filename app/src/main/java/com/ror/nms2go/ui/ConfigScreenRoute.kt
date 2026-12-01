@@ -40,7 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ror.nms2go.BuildConfig
 import com.ror.nms2go.R
 import com.ror.nms2go.data.QrCodec
-import com.ror.nms2go.data.SenderEntity
+import com.ror.nms2go.data.QrSender
 import com.ror.nms2go.ui.theme.ThemedPreview
 import com.ror.nms2go.utils.generateQrCode
 
@@ -57,7 +57,7 @@ fun ConfigScreenRoute(
 
 @Composable
 private fun ConfigScreenContent(
-    senders: List<SenderEntity>,
+    senders: List<ConfigScreenItem>,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
     onScanQr: () -> Unit
@@ -135,16 +135,27 @@ private fun ConfigScreenContent(
     }
 
     if (showQrDialog) {
-        QrCodeDialog(senders = senders, onDismiss = { showQrDialog = false })
+        QrCodeDialog(
+            senders = senders.map { item ->
+                QrSender(
+                    company = item.companyName,
+                    email = item.inboundEmail,
+                    receiver = item.outboundEmail,
+                    parser = item.parser,
+                    skipKeywords = item.skipKeywords
+                )
+            },
+            onDismiss = { showQrDialog = false }
+        )
     }
 }
 
 @Composable
 private fun QrCodeDialog(
-    senders: List<SenderEntity>,
+    senders: List<QrSender>,
     onDismiss: () -> Unit
 ) {
-    val qrContent = remember(senders) { QrCodec.encode(senders) }
+    val qrContent = remember(senders) { QrCodec.encodeItems(senders) }
     val qrBitmap = remember(qrContent) { generateQrCode(qrContent, 512) }
 
     AlertDialog(
@@ -188,7 +199,7 @@ private fun QrCodeDialog(
 
 @Composable
 private fun SenderRow(
-    sender: SenderEntity,
+    sender: ConfigScreenItem,
     onClick: () -> Unit
 ) {
     OutlinedCard(
@@ -242,12 +253,12 @@ private fun ConfigScreenPopulatedPreview() {
     ThemedPreview {
         ConfigScreenContent(
             senders = listOf(
-                SenderEntity(
-                    companyName = "Acme Corp",
+                ConfigScreenItem(
+                    companyName = "Альба",
                     inboundEmail = "billing@acme.com",
                     outboundEmail = "user@example.com",
-                    parser = "PDF_PARSER_V1",
-                    createdAt = 1700000000000L
+                    parser = "alba",
+                    skipKeywords = ""
                 )
             ),
             onAdd = {},

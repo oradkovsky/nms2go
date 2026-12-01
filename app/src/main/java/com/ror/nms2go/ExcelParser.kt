@@ -33,42 +33,38 @@ data class ParsedExcel(
 object ExcelParser {
     private val formatter = DataFormatter()
 
-    private val suppliers = listOf(
-        "alba" to "альба",
-        "badm" to "бадм",
-        "venta" to "вента",
-        "dekada" to "декада",
-        "fram" to "фрам",
-        "konex" to "конекс",
-        "pharmplanet" to "фармпланета",
-        "volynpharm" to "волиньфарм",
-        "ametrin" to "аметрін",
-        "fitolek" to "фітолек"
+    private data class SupplierDefinition(
+        val label: String,
+        val parse: (SheetAccess, String, String) -> List<ExcelRow>
+    )
+
+    private val suppliers = mapOf(
+        "alba" to SupplierDefinition("альба", ::alba),
+        "badm" to SupplierDefinition("бадм", ::badm),
+        "venta" to SupplierDefinition("вента", ::venta),
+        "dekada" to SupplierDefinition("декада", ::dekada),
+        "fram" to SupplierDefinition("фрам", ::fram),
+        "konex" to SupplierDefinition("конекс", ::konex),
+        "pharmplanet" to SupplierDefinition("фармпланета", ::pharmplanet),
+        "volynpharm" to SupplierDefinition("волиньфарм", ::volynpharm),
+        "svpharm" to SupplierDefinition("свфарм", ::volynpharm),
+        "ametrin" to SupplierDefinition("аметрін", ::ametrin),
+        "fitolek" to SupplierDefinition("фітолек", ::fitolek)
     )
 
     fun parserOptions(): List<Pair<String, String>> {
-        return suppliers.map { (prefix, _) -> prefix to (supplierLabel(prefix) ?: prefix) }
+        return suppliers.map { (prefix, definition) -> prefix to definition.label.displaySupplierName() }
     }
 
-    fun supplierPrefix(fileName: String): String? {
-        val lowered = fileName.lowercase()
-        val beforeUnderscore = lowered.substringBefore('_')
-        for ((prefix, _) in suppliers) {
-            if (beforeUnderscore == prefix) return prefix
-        }
-        for ((prefix, label) in suppliers) {
-            if (lowered.contains(prefix) || lowered.contains(label)) return prefix
-        }
-        return null
-    }
+    fun supplierName(prefix: String): String? = suppliers[prefix]?.label?.displaySupplierName()
 
     fun parseFile(
         file: File,
         parserPrefix: String? = null,
         dateAsString: String? = null
     ): ParsedExcel? {
-        val prefix = parserPrefix?.takeIf { it.isNotBlank() } ?: supplierPrefix(file.name)
-        return parseWithPrefix(file, prefix, dateAsString) ?: guessParser(file, dateAsString)
+        val prefix = parserPrefix?.takeIf { it.isNotBlank() } ?: return null
+        return parseWithPrefix(file, prefix, dateAsString)
     }
 
     private fun parseWithPrefix(file: File, prefix: String?, dateAsStringOverride: String? = null): ParsedExcel? {
@@ -85,33 +81,8 @@ object ExcelParser {
         supplier: String,
         dateAsString: String
     ): ParsedExcel {
-        val rows = when (prefix) {
-            "alba" -> alba(access, supplier, dateAsString)
-            "badm" -> badm(access, supplier, dateAsString)
-            "venta" -> venta(access, supplier, dateAsString)
-            "dekada" -> dekada(access, supplier, dateAsString)
-            "fram" -> fram(access, supplier, dateAsString)
-            "konex" -> konex(access, supplier, dateAsString)
-            "pharmplanet" -> pharmplanet(access, supplier, dateAsString)
-            "volynpharm" -> volynpharm(access, supplier, dateAsString)
-            "ametrin" -> ametrin(access, supplier, dateAsString)
-            "fitolek" -> fitolek(access, supplier, dateAsString)
-            else -> emptyList()
-        }
+        val rows = suppliers[prefix]?.parse?.invoke(access, supplier, dateAsString).orEmpty()
         return ParsedExcel(supplier, dateAsString, rows)
-    }
-
-    private fun guessParser(file: File, dateAsStringOverride: String? = null): ParsedExcel? {
-        val access = readSheet(file)
-        val dateAsString = dateAsStringOverride
-            ?: SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(file.lastModified()))
-        return parserOptions()
-            .mapNotNull { (prefix, _) ->
-                val supplier = supplierLabel(prefix) ?: return@mapNotNull null
-                parseWithAccess(access, prefix, supplier, dateAsString)
-            }
-            .maxByOrNull { it.rows.size }
-            ?.takeIf { it.rows.isNotEmpty() }
     }
 
     private fun readSheet(file: File): SheetAccess {
@@ -199,19 +170,9 @@ object ExcelParser {
         fun decimal(row: Int, index: Int): Double?
     }
 
-    private fun supplierLabel(prefix: String): String? = when (prefix) {
-        "alba" -> "Альба"
-        "badm" -> "Бадм"
-        "venta" -> "Вента"
-        "dekada" -> "Декада"
-        "fram" -> "Фрам"
-        "konex" -> "Конекс"
-        "pharmplanet" -> "Фармпланета"
-        "volynpharm" -> "ВолиньФарм"
-        "ametrin" -> "Аметрін"
-        "fitolek" -> "Фітолек"
-        else -> null
-    }
+    private fun supplierLabel(prefix: String): String? = supplierName(prefix)
+
+    private fun String.displaySupplierName(): String = replaceFirstChar { it.titlecase(Locale.ROOT) }
 
     private fun alba(access: SheetAccess, supplier: String, dateAsString: String): List<ExcelRow> {
         val rows = mutableListOf<ExcelRow>()

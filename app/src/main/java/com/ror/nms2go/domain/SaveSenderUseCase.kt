@@ -1,6 +1,7 @@
 package com.ror.nms2go.domain
 
 import android.database.sqlite.SQLiteConstraintException
+import com.ror.nms2go.ExcelParser
 import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SenderRepository
 import javax.inject.Inject
@@ -23,29 +24,28 @@ class SaveSenderUseCase @Inject constructor(
      * constraint violations, which are classified afterwards: a conflicting
      * row under the new email maps to [SaveSenderResult.DuplicateEmail],
      * any other constraint failure to [SaveSenderResult.StorageError].
-     * Blank company or email is rejected with
-     * [SaveSenderResult.InvalidInput] – both fields are required.
+     * A blank or unsupported parser, or blank email, is rejected with
+     * [SaveSenderResult.InvalidInput].
      */
     suspend operator fun invoke(
         inboundEmailBeforeChange: String?,
-        companyName: String,
         inboundEmail: String,
         outboundEmail: String,
         parser: String,
         skipKeywords: String = ""
     ): SaveSenderResult {
-        val company = companyName.trim()
         val normalizedEmail = inboundEmail.trim()
         val receiver = outboundEmail.trim()
         val parserValue = parser.trim()
         val skipValue = skipKeywords.trim()
-        if (company.isBlank() || normalizedEmail.isBlank()) return SaveSenderResult.InvalidInput
+        if (ExcelParser.supplierName(parserValue) == null || normalizedEmail.isBlank()) {
+            return SaveSenderResult.InvalidInput
+        }
 
         try {
             if (inboundEmailBeforeChange == null) {
                 senderRepository.insert(
                     SenderEntity(
-                        companyName = company,
                         inboundEmail = normalizedEmail,
                         outboundEmail = receiver,
                         parser = parserValue,
@@ -56,7 +56,6 @@ class SaveSenderUseCase @Inject constructor(
                 senderRepository.updateByEmail(
                     originalEmail = inboundEmailBeforeChange,
                     email = normalizedEmail,
-                    companyName = company,
                     receiverEmail = receiver,
                     parser = parserValue,
                     skipKeywords = skipValue

@@ -29,7 +29,6 @@ interface SenderDao {
         """
         UPDATE senders SET
             email = :email,
-            company_name = :companyName,
             receiver_email = :receiverEmail,
             parser = :parser,
             skip_keywords = :skipKeywords
@@ -39,7 +38,6 @@ interface SenderDao {
     suspend fun updateByEmail(
         originalEmail: String,
         email: String,
-        companyName: String,
         receiverEmail: String,
         parser: String,
         skipKeywords: String

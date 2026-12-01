@@ -23,27 +23,24 @@ class SaveSenderUseCaseTest {
     fun insertNewSender_returnsSavedAndStoresTrimmed() = runTest {
         val result = useCase(
             inboundEmailBeforeChange = null,
-            companyName = "  Acme Corp ",
             inboundEmail = " billing@acme.com ",
             outboundEmail = " orders@acme.com ",
-            parser = "PDF_PARSER_V1",
+            parser = "alba",
             skipKeywords = " gift "
         )
 
         assertEquals(SaveSenderResult.Saved, result)
         val stored = dao.getByEmail("billing@acme.com")
-        assertEquals("Acme Corp", stored?.companyName)
         assertEquals("billing@acme.com", stored?.inboundEmail)
         assertEquals("orders@acme.com", stored?.outboundEmail)
-        assertEquals("PDF_PARSER_V1", stored?.parser)
+        assertEquals("alba", stored?.parser)
         assertEquals("gift", stored?.skipKeywords)
     }
 
     @Test
-    fun blankCompany_returnsInvalidInputAndStoresNothing() = runTest {
+    fun blankParser_returnsInvalidInputAndStoresNothing() = runTest {
         val result = useCase(
             inboundEmailBeforeChange = null,
-            companyName = "   ",
             inboundEmail = "billing@acme.com",
             outboundEmail = "",
             parser = ""
@@ -57,10 +54,9 @@ class SaveSenderUseCaseTest {
     fun blankEmail_returnsInvalidInputAndStoresNothing() = runTest {
         val result = useCase(
             inboundEmailBeforeChange = null,
-            companyName = "Acme Corp",
             inboundEmail = "  ",
             outboundEmail = "",
-            parser = ""
+            parser = "alba"
         )
 
         assertEquals(SaveSenderResult.InvalidInput, result)
@@ -73,16 +69,15 @@ class SaveSenderUseCaseTest {
 
         val result = useCase(
             inboundEmailBeforeChange = "billing@acme.com",
-            companyName = "Acme Updated",
             inboundEmail = "billing@acme.com",
             outboundEmail = "new@acme.com",
-            parser = "PDF_PARSER_V1"
+            parser = "badm"
         )
 
         assertEquals(SaveSenderResult.Saved, result)
         val stored = dao.getByEmail("billing@acme.com")
-        assertEquals("Acme Updated", stored?.companyName)
         assertEquals("new@acme.com", stored?.outboundEmail)
+        assertEquals("badm", stored?.parser)
         assertEquals(123L, stored?.createdAt)
     }
 
@@ -92,53 +87,50 @@ class SaveSenderUseCaseTest {
 
         val result = useCase(
             inboundEmailBeforeChange = "old@acme.com",
-            companyName = "Acme Corp",
             inboundEmail = "new@acme.com",
             outboundEmail = "",
-            parser = ""
+            parser = "alba"
         )
 
         assertEquals(SaveSenderResult.Saved, result)
         assertNull(dao.getByEmail("old@acme.com"))
         val stored = dao.getByEmail("new@acme.com")
-        assertEquals("Acme Corp", stored?.companyName)
+        assertEquals("alba", stored?.parser)
         assertEquals(456L, stored?.createdAt)
     }
 
     @Test
     fun insertDuplicate_returnsDuplicateEmailAndKeepsOriginal() = runTest {
-        dao.seed(sender(email = "billing@acme.com", company = "Acme Corp"))
+        dao.seed(sender(email = "billing@acme.com"))
 
         val result = useCase(
             inboundEmailBeforeChange = null,
-            companyName = "Intruder",
             inboundEmail = "billing@acme.com",
             outboundEmail = "",
-            parser = ""
+            parser = "svpharm"
         )
 
         assertEquals(SaveSenderResult.DuplicateEmail, result)
-        assertEquals("Acme Corp", dao.getByEmail("billing@acme.com")?.companyName)
+        assertEquals("alba", dao.getByEmail("billing@acme.com")?.parser)
     }
 
     @Test
     fun renameOntoExisting_returnsDuplicateEmailAndKeepsBothRows() = runTest {
         dao.seed(
-            sender(email = "a@acme.com", company = "A"),
-            sender(email = "b@acme.com", company = "B")
+            sender(email = "a@acme.com"),
+            sender(email = "b@acme.com")
         )
 
         val result = useCase(
             inboundEmailBeforeChange = "a@acme.com",
-            companyName = "A renamed",
             inboundEmail = "b@acme.com",
             outboundEmail = "",
-            parser = ""
+            parser = "alba"
         )
 
         assertEquals(SaveSenderResult.DuplicateEmail, result)
-        assertEquals("A", dao.getByEmail("a@acme.com")?.companyName)
-        assertEquals("B", dao.getByEmail("b@acme.com")?.companyName)
+        assertEquals("alba", dao.getByEmail("a@acme.com")?.parser)
+        assertEquals("alba", dao.getByEmail("b@acme.com")?.parser)
     }
 
     @Test
@@ -147,10 +139,9 @@ class SaveSenderUseCaseTest {
 
         val result = useCase(
             inboundEmailBeforeChange = null,
-            companyName = "Acme Corp",
             inboundEmail = "billing@acme.com",
             outboundEmail = "",
-            parser = ""
+            parser = "alba"
         )
 
         assertTrue(result is SaveSenderResult.StorageError)
@@ -164,10 +155,9 @@ class SaveSenderUseCaseTest {
 
         val result = useCase(
             inboundEmailBeforeChange = "billing@acme.com",
-            companyName = "Acme Corp",
             inboundEmail = "billing@acme.com",
             outboundEmail = "",
-            parser = ""
+            parser = "alba"
         )
 
         // The only row under that email is the edited row itself,
@@ -186,11 +176,10 @@ class SaveSenderUseCaseTest {
 
     private fun sender(
         email: String,
-        company: String = "Acme Corp",
         createdAt: Long = 1_000L
     ) = SenderEntity(
-        companyName = company,
         inboundEmail = email,
+        parser = "alba",
         createdAt = createdAt
     )
 
@@ -239,7 +228,6 @@ class SaveSenderUseCaseTest {
         override suspend fun updateByEmail(
             originalEmail: String,
             email: String,
-            companyName: String,
             receiverEmail: String,
             parser: String,
             skipKeywords: String
@@ -249,7 +237,6 @@ class SaveSenderUseCaseTest {
             if (failUpdates || (email != originalEmail && rows.any { it.inboundEmail == email })) fail()
             rows[index] = rows[index].copy(
                 inboundEmail = email,
-                companyName = companyName,
                 outboundEmail = receiverEmail,
                 parser = parser,
                 skipKeywords = skipKeywords

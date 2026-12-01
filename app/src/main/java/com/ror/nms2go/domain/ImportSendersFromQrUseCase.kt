@@ -73,7 +73,6 @@ class ImportSendersFromQrUseCase @Inject constructor(
                 handledEmails += match.inboundEmail
                 senderRepository.update(
                     match.copy(
-                        companyName = item.company,
                         inboundEmail = item.email,
                         outboundEmail = item.receiver,
                         parser = item.parser,
@@ -83,7 +82,6 @@ class ImportSendersFromQrUseCase @Inject constructor(
             } else {
                 senderRepository.insert(
                     SenderEntity(
-                        companyName = item.company,
                         inboundEmail = item.email,
                         outboundEmail = item.receiver,
                         parser = item.parser,

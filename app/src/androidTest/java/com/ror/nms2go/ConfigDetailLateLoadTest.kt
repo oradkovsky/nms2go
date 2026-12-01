@@ -41,17 +41,16 @@ class ConfigDetailLateLoadTest {
         // Simulate the async DB load completing after first composition.
         uiState.value = ConfigDetailUiState.Content(
             ConfigDetailItem(
-                company = "Acme Corp",
                 inboundEmail = "billing@acme.com",
                 outboundEmail = "orders@acme.com",
-                parser = "",
+                parser = "dekada",
                 skipKeywords = "відмови"
             ),
             isEditing = true
         )
         rule.waitForIdle()
 
-        rule.onNodeWithText("Acme Corp").assertIsDisplayed()
+        rule.onNodeWithText("Декада").assertIsDisplayed()
         rule.onNodeWithText("billing@acme.com").assertIsDisplayed()
         rule.onNodeWithText("orders@acme.com").assertIsDisplayed()
         rule.onNodeWithText("відмови").assertIsDisplayed()

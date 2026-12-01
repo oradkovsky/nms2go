@@ -9,8 +9,6 @@ data class SenderEntity(
     @PrimaryKey
     @ColumnInfo(name = "email")
     val inboundEmail: String,
-    @ColumnInfo(name = "company_name")
-    val companyName: String,
     @ColumnInfo(name = "receiver_email")
     val outboundEmail: String = "",
     @ColumnInfo(name = "parser")

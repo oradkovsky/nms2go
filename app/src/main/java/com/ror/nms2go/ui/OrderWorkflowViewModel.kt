@@ -284,9 +284,11 @@ class OrderWorkflowViewModel @Inject constructor(
                 }
 
                 val receiver = item.sender?.outboundEmail.orEmpty()
-                val company = item.sender?.companyName.orEmpty()
+                val company = checkNotNull(ExcelParser.supplierName(item.parser)) {
+                    "Unknown Excel parser: ${item.parser}"
+                }
                 allRows += parsed.rows.map { it.copy(receiver = receiver, company = company) }
-                supplierWithDates.putIfAbsent(parsed.supplier, emailDate)
+                supplierWithDates.putIfAbsent(company, emailDate)
 
                 if (allRows.isNotEmpty() && isBulk) {
                     val supplierSummary = supplierSummary(supplierWithDates)

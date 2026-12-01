@@ -4,6 +4,7 @@ import android.util.Patterns
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ror.nms2go.ExcelParser
 import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SenderRepository
 import com.ror.nms2go.domain.SaveSenderUseCase
@@ -20,7 +21,6 @@ import kotlinx.coroutines.launch
  * mapping from [SenderEntity] happens here, in [ConfigDetailViewModel].
  */
 data class ConfigDetailItem(
-    val company: String = "",
     val inboundEmail: String = "",
     val outboundEmail: String = "",
     val parser: String = "",
@@ -64,7 +64,7 @@ class ConfigDetailViewModel @Inject constructor(
     val uiState: StateFlow<ConfigDetailUiState> = _uiState.asStateFlow()
 
     fun canSave(item: ConfigDetailItem): Boolean {
-        if (item.company.isBlank()) return false
+        if (item.parser.isBlank()) return false
         val state = _uiState.value as? ConfigDetailUiState.Content ?: return false
         return !state.isEditing || item != state.item
     }
@@ -98,7 +98,6 @@ class ConfigDetailViewModel @Inject constructor(
         viewModelScope.launch {
             saveSenderUseCase(
                 inboundEmailBeforeChange = originalSenderInboundEmail,
-                companyName = item.company,
                 inboundEmail = item.inboundEmail,
                 outboundEmail = item.outboundEmail,
                 parser = item.parser,
@@ -122,7 +121,6 @@ class ConfigDetailViewModel @Inject constructor(
     }
 
     private fun SenderEntity.toUiItem() = ConfigDetailItem(
-        company = companyName,
         inboundEmail = inboundEmail,
         outboundEmail = outboundEmail,
         parser = parser,

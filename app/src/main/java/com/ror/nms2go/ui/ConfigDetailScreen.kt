@@ -97,13 +97,11 @@ private fun DetailForm(
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    var company by rememberSaveable(item.company) { mutableStateOf(item.company) }
     var inboundEmail by rememberSaveable(item.inboundEmail) { mutableStateOf(item.inboundEmail) }
     var outboundEmail by rememberSaveable(item.outboundEmail) { mutableStateOf(item.outboundEmail) }
     var parser by rememberSaveable(item.parser) { mutableStateOf(item.parser) }
     var skipKeywords by rememberSaveable(item.skipKeywords) { mutableStateOf(item.skipKeywords) }
     val editedItem = item.copy(
-        company = company,
         inboundEmail = inboundEmail,
         outboundEmail = outboundEmail,
         parser = parser,
@@ -117,14 +115,6 @@ private fun DetailForm(
             .imePadding()
             .padding(20.dp)
     ) {
-        OutlinedTextField(
-            value = company,
-            onValueChange = { company = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.config_company_label)) },
-            singleLine = true
-        )
-        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = inboundEmail,
             onValueChange = {
@@ -237,10 +227,9 @@ private fun ConfigDetailScreenEditPreview() {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Content(
                 ConfigDetailItem(
-                    company = "Acme Corp",
                     inboundEmail = "billing@acme.com",
                     outboundEmail = "user@example.com",
-                    parser = ""
+                    parser = "dekada"
                 ),
                 isEditing = true
             ),
@@ -303,8 +292,7 @@ private fun ParserDropdown(
     parser: String,
     onParserChange: (String) -> Unit
 ) {
-    val autoLabel = stringResource(R.string.config_parser_auto)
-    val options = remember { listOf("" to autoLabel) + ExcelParser.parserOptions() }
+    val options = remember { ExcelParser.parserOptions() }
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {

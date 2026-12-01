@@ -21,12 +21,10 @@
     <string name="order_detail_summary">%1$d items · %2$d units</string>
     <string name="config_title">Configuration</string>
     <string name="config_add_title">Add supplier</string>
-    <string name="config_company_label">Company name</string>
     <string name="config_sender_label">Sender email</string>
     <string name="config_receiver_label">Recipient email</string>
     <string name="config_email_invalid">Enter a valid email address</string>
     <string name="config_parser_label">Excel parser</string>
-    <string name="config_parser_auto">Auto (by file name)</string>
     <string name="config_skip_keywords_label">Skip emails with keywords (optional)</string>
     <string name="config_skip_keywords_hint">Comma-separated keywords; emails with any of them in the subject are ignored</string>
     <string name="config_save_button">Save</string>

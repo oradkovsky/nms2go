@@ -40,7 +40,6 @@ class FakeSenderDao : SenderDao {
     override suspend fun updateByEmail(
         originalEmail: String,
         email: String,
-        companyName: String,
         receiverEmail: String,
         parser: String,
         skipKeywords: String
@@ -55,7 +54,6 @@ class FakeSenderDao : SenderDao {
                 if (it.inboundEmail == originalEmail) {
                     existing.copy(
                         inboundEmail = email,
-                        companyName = companyName,
                         outboundEmail = receiverEmail,
                         parser = parser,
                         skipKeywords = skipKeywords

@@ -49,10 +49,9 @@ class OverviewViewModelTest {
         val viewModel = viewModel(
             senders = listOf(
                 SenderEntity(
-                    companyName = "Acme",
                     inboundEmail = "orders@acme.example",
                     outboundEmail = "",
-                    parser = ""
+                    parser = "alba"
                 )
             )
         )
@@ -81,7 +80,7 @@ class OverviewViewModelTest {
         assertEquals(
             OverviewUiItem(
                 senderQuery = "orders@acme.example",
-                companyName = "Acme",
+                companyName = "Альба",
                 subject = "Price list",
                 date = "15.01.2026 10:00",
                 status = OverviewUiItemStatus.FOUND
@@ -176,7 +175,6 @@ class OverviewViewModelTest {
         override suspend fun updateByEmail(
             originalEmail: String,
             email: String,
-            companyName: String,
             receiverEmail: String,
             parser: String,
             skipKeywords: String

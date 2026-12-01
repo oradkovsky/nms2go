@@ -8,8 +8,8 @@ import org.junit.Test
 class OverviewInvalidationTest {
 
     private fun sender(email: String) = SenderEntity(
-        companyName = "Company $email",
-        inboundEmail = email
+        inboundEmail = email,
+        parser = "alba"
     )
 
     @Test
