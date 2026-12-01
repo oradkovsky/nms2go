@@ -7,7 +7,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -21,8 +20,7 @@ import com.ror.nms2go.ui.ConfigScreenRoute
 import com.ror.nms2go.ui.OrderDetailScreen
 import com.ror.nms2go.ui.OrdersHistoryScreen
 import com.ror.nms2go.ui.OverviewScreenRoute
-import com.ror.nms2go.ui.ParsedScreen
-import com.ror.nms2go.ui.ParsedViewModel
+import com.ror.nms2go.ui.ParsedScreenRoute
 import com.ror.nms2go.ui.QrScanScreenRoute
 import com.ror.nms2go.ui.ReviewScreen
 import com.ror.nms2go.ui.ReviewViewModel
@@ -105,27 +103,12 @@ fun Nms2GoNavHost(
             )
         }
         composable(Destinations.PARSED) {
-            val parsedViewModel: ParsedViewModel = hiltViewModel()
-            val parsedUiState by parsedViewModel.uiState.collectAsState()
-            LaunchedEffect(parsedExcel, orderQuantities, loading, orderLoadingProgress) {
-                parsedViewModel.updateData(
-                    parsedExcel,
-                    orderQuantities,
-                    loading && orderLoadingProgress != null,
-                    orderLoadingProgress
-                )
-            }
-            LaunchedEffect(parsedViewModel) {
-                parsedViewModel.quantityChangeEvent.collect { (index, qty) ->
-                    onQuantityChange(index, qty)
-                }
-            }
-            ParsedScreen(
-                uiState = parsedUiState,
-                onQueryChange = parsedViewModel::onQueryChange,
-                onClearQuery = parsedViewModel::onClearQuery,
-                onPageChange = parsedViewModel::onPageChange,
-                onQuantityChange = parsedViewModel::onQuantityChange,
+            ParsedScreenRoute(
+                parsedExcel = parsedExcel,
+                orderQuantities = orderQuantities,
+                isLoading = loading,
+                orderLoadingProgress = orderLoadingProgress,
+                onQuantityChange = onQuantityChange,
                 onBack = onBackToOverview
             )
         }
