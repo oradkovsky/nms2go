@@ -20,8 +20,7 @@ import com.ror.nms2go.ui.ConfigDetailScreenRoute
 import com.ror.nms2go.ui.ConfigScreenRoute
 import com.ror.nms2go.ui.OrderDetailScreen
 import com.ror.nms2go.ui.OrdersHistoryScreen
-import com.ror.nms2go.ui.OverviewScreen
-import com.ror.nms2go.ui.OverviewViewModel
+import com.ror.nms2go.ui.OverviewScreenRoute
 import com.ror.nms2go.ui.ParsedScreen
 import com.ror.nms2go.ui.ParsedViewModel
 import com.ror.nms2go.ui.QrScanScreenRoute
@@ -54,21 +53,12 @@ fun Nms2GoNavHost(
         popExitTransition = { slideOutBack() }
     ) {
         composable(Destinations.OVERVIEW) {
-            val overviewViewModel: OverviewViewModel = hiltViewModel()
-            val overviewUiModel by overviewViewModel.uiModel.collectAsState()
-
-            LaunchedEffect(loading, statusText, overviewResults) {
-                overviewViewModel.updateData(loading, statusText, overviewResults)
-            }
-            LaunchedEffect(overviewViewModel) {
-                overviewViewModel.loadRequests.collect { onLoad() }
-            }
-            LaunchedEffect(overviewViewModel) {
-                overviewViewModel.parseItemRequests.collect(onParseItem)
-            }
-            OverviewScreen(
-                uiModel = overviewUiModel,
-                onItemClicked = overviewViewModel::onItemClicked,
+            OverviewScreenRoute(
+                loading = loading,
+                statusText = statusText,
+                overviewResults = overviewResults,
+                onLoad = onLoad,
+                onParseItem = onParseItem,
                 onNavigateToConfig = {
                     navController.navigate(Destinations.CONFIG) {
                         popUpTo(navController.graph.findStartDestination().id) {
