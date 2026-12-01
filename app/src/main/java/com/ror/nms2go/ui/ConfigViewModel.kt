@@ -3,14 +3,13 @@ package com.ror.nms2go.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ror.nms2go.ExcelParser
-import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SenderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
 
 data class ConfigScreenItem(
     val companyName: String,

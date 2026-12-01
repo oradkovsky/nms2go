@@ -77,7 +77,6 @@ fun ConfigDetailScreen(
             DetailForm(
                 item = uiState.item,
                 isEditing = uiState.isEditing,
-                saveError = (uiState.saveState as? ConfigSaveState.Failed)?.error,
                 isSaving = uiState.saveState == ConfigSaveState.Saving,
                 canSave = canSave,
                 validationErrors = uiState.validationErrors,
@@ -117,7 +116,6 @@ fun ConfigDetailScreen(
 private fun DetailForm(
     item: ConfigDetailItem,
     isEditing: Boolean,
-    saveError: ConfigSaveError?,
     isSaving: Boolean,
     canSave: (ConfigDetailItem) -> Boolean,
     validationErrors: ConfigValidationErrors,
