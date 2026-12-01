@@ -30,6 +30,7 @@ class ConfigDetailLateLoadTest {
             val state by uiState.collectAsState()
             ConfigDetailScreen(
                 uiState = state,
+                canSave = { true },
                 onSave = { true },
                 onClearValidationErrors = {},
                 onDelete = {},
@@ -61,6 +62,7 @@ class ConfigDetailLateLoadTest {
         rule.setContent {
             ConfigDetailScreen(
                 uiState = ConfigDetailUiState.Loading,
+                canSave = { true },
                 onSave = { true },
                 onClearValidationErrors = {},
                 onDelete = {},
