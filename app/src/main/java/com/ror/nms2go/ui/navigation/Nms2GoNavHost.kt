@@ -16,8 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.ror.nms2go.ParsedExcel
 import com.ror.nms2go.data.SenderOverview
-import com.ror.nms2go.ui.ConfigDetailScreen
-import com.ror.nms2go.ui.ConfigDetailViewModel
+import com.ror.nms2go.ui.ConfigDetailScreenRoute
 import com.ror.nms2go.ui.ConfigScreenRoute
 import com.ror.nms2go.ui.OrderDetailScreen
 import com.ror.nms2go.ui.OrdersHistoryScreen
@@ -125,14 +124,7 @@ fun Nms2GoNavHost(
                 }
             )
         ) {
-            val viewModel: ConfigDetailViewModel = hiltViewModel()
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            ConfigDetailScreen(
-                uiState = uiState,
-                canSave = viewModel::canSave,
-                onSave = viewModel::save,
-                onClearValidationErrors = viewModel::clearValidationErrors,
-                onDelete = { email -> viewModel.delete(email) },
+            ConfigDetailScreenRoute(
                 onBack = { navController.popBackStack() }
             )
         }
