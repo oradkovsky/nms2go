@@ -24,10 +24,15 @@
     <string name="config_sender_label">Sender email</string>
     <string name="config_receiver_label">Recipient email</string>
     <string name="config_email_invalid">Enter a valid email address</string>
+    <string name="config_email_duplicate">This sender email is already configured. Change it or edit the existing configuration.</string>
+    <string name="config_save_failed">Could not save this configuration. Try again.</string>
+    <string name="config_save_error_title">Could not save configuration</string>
+    <string name="config_save_error_dismiss">Back to editing</string>
     <string name="config_parser_label">Excel parser</string>
     <string name="config_skip_keywords_label">Skip emails with keywords (optional)</string>
     <string name="config_skip_keywords_hint">Comma-separated keywords; emails with any of them in the subject are ignored</string>
     <string name="config_save_button">Save</string>
+    <string name="config_saving_button">Saving…</string>
     <string name="config_edit_title">Edit supplier</string>
     <string name="config_row_sender">Sender</string>
     <string name="config_row_recipient">Recipient</string>

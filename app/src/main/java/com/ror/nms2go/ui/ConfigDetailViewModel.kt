@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.ror.nms2go.ExcelParser
 import com.ror.nms2go.data.SenderEntity
 import com.ror.nms2go.data.SenderRepository
+import com.ror.nms2go.domain.SaveSenderResult
 import com.ror.nms2go.domain.SaveSenderUseCase
 import com.ror.nms2go.ui.navigation.DestinationArgs
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +15,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -32,9 +34,22 @@ sealed interface ConfigDetailUiState {
     data class Content(
         val item: ConfigDetailItem,
         val isEditing: Boolean,
-        val validationErrors: ConfigValidationErrors = ConfigValidationErrors()
+        val validationErrors: ConfigValidationErrors = ConfigValidationErrors(),
+        val saveState: ConfigSaveState = ConfigSaveState.Idle
     ) : ConfigDetailUiState
     data object NotFound : ConfigDetailUiState
+}
+
+enum class ConfigSaveError {
+    DUPLICATE_EMAIL,
+    SAVE_FAILED
+}
+
+sealed interface ConfigSaveState {
+    data object Idle : ConfigSaveState
+    data object Saving : ConfigSaveState
+    data object Saved : ConfigSaveState
+    data class Failed(val error: ConfigSaveError) : ConfigSaveState
 }
 
 data class ConfigValidationErrors(
@@ -66,7 +81,9 @@ class ConfigDetailViewModel @Inject constructor(
     fun canSave(item: ConfigDetailItem): Boolean {
         if (item.parser.isBlank()) return false
         val state = _uiState.value as? ConfigDetailUiState.Content ?: return false
-        return !state.isEditing || item != state.item
+        return state.saveState != ConfigSaveState.Saving &&
+            state.saveState != ConfigSaveState.Saved &&
+            (!state.isEditing || item != state.item)
     }
 
     init {
@@ -90,27 +107,52 @@ class ConfigDetailViewModel @Inject constructor(
         if (errors.hasErrors) {
             val currentState = _uiState.value
             if (currentState is ConfigDetailUiState.Content) {
-                _uiState.value = currentState.copy(validationErrors = errors)
+                _uiState.value = currentState.copy(
+                    validationErrors = errors,
+                    saveState = ConfigSaveState.Idle
+                )
             }
             return false
         }
 
+        val currentState = _uiState.value as? ConfigDetailUiState.Content ?: return false
+        _uiState.value = currentState.copy(saveState = ConfigSaveState.Saving)
         viewModelScope.launch {
-            saveSenderUseCase(
-                inboundEmailBeforeChange = originalSenderInboundEmail,
-                inboundEmail = item.inboundEmail,
-                outboundEmail = item.outboundEmail,
-                parser = item.parser,
-                skipKeywords = item.skipKeywords
-            )
+            val result = try {
+                saveSenderUseCase(
+                    inboundEmailBeforeChange = originalSenderInboundEmail,
+                    inboundEmail = item.inboundEmail,
+                    outboundEmail = item.outboundEmail,
+                    parser = item.parser,
+                    skipKeywords = item.skipKeywords
+                )
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                null
+            }
+            val latestState = _uiState.value as? ConfigDetailUiState.Content ?: return@launch
+            _uiState.value = when (result) {
+                SaveSenderResult.Saved -> latestState.copy(saveState = ConfigSaveState.Saved)
+                SaveSenderResult.DuplicateEmail -> latestState.copy(
+                    saveState = ConfigSaveState.Failed(ConfigSaveError.DUPLICATE_EMAIL)
+                )
+                else -> latestState.copy(
+                    saveState = ConfigSaveState.Failed(ConfigSaveError.SAVE_FAILED)
+                )
+            }
         }
         return true
     }
 
     fun clearValidationErrors() {
         val currentState = _uiState.value
-        if (currentState is ConfigDetailUiState.Content && currentState.validationErrors.hasErrors) {
-            _uiState.value = currentState.copy(validationErrors = ConfigValidationErrors())
+        if (currentState is ConfigDetailUiState.Content &&
+            (currentState.validationErrors.hasErrors || currentState.saveState is ConfigSaveState.Failed)
+        ) {
+            _uiState.value = currentState.copy(
+                validationErrors = ConfigValidationErrors(),
+                saveState = ConfigSaveState.Idle
+            )
         }
     }
 

@@ -24,10 +24,15 @@
     <string name="config_sender_label">Email відправника</string>
     <string name="config_receiver_label">Email отримувача</string>
     <string name="config_email_invalid">Введіть коректну адресу електронної пошти</string>
+    <string name="config_email_duplicate">Ця адреса відправника вже налаштована. Змініть її або відредагуйте наявне налаштування.</string>
+    <string name="config_save_failed">Не вдалося зберегти налаштування. Спробуйте ще раз.</string>
+    <string name="config_save_error_title">Не вдалося зберегти налаштування</string>
+    <string name="config_save_error_dismiss">Повернутися до редагування</string>
     <string name="config_parser_label">Парсер Excel</string>
     <string name="config_skip_keywords_label">Пропускати листи з ключовими словами (необов\'язково)</string>
     <string name="config_skip_keywords_hint">Ключові слова через кому; листи з будь-яким із них у темі ігноруються</string>
     <string name="config_save_button">Зберегти</string>
+    <string name="config_saving_button">Збереження…</string>
     <string name="config_edit_title">Редагувати постачальника</string>
     <string name="config_row_sender">Відправник</string>
     <string name="config_row_recipient">Отримувач</string>
