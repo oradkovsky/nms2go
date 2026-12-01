@@ -24,9 +24,7 @@ import com.ror.nms2go.ui.OverviewScreen
 import com.ror.nms2go.ui.OverviewViewModel
 import com.ror.nms2go.ui.ParsedScreen
 import com.ror.nms2go.ui.ParsedViewModel
-import com.ror.nms2go.ui.QrScanScreen
-import com.ror.nms2go.ui.QrScanUiState
-import com.ror.nms2go.ui.QrScanViewModel
+import com.ror.nms2go.ui.QrScanScreenRoute
 import com.ror.nms2go.ui.ReviewScreen
 import com.ror.nms2go.ui.ReviewViewModel
 
@@ -98,19 +96,7 @@ fun Nms2GoNavHost(
             )
         }
         composable(Destinations.QR_SCAN) {
-            val qrViewModel: QrScanViewModel = hiltViewModel()
-            val qrUiState by qrViewModel.uiState.collectAsState()
-            LaunchedEffect(qrViewModel) {
-                qrViewModel.uiState.collect { state ->
-                    if (state is QrScanUiState.Success) {
-                        navController.popBackStack()
-                        qrViewModel.consumeSuccess()
-                    }
-                }
-            }
-            QrScanScreen(
-                uiState = qrUiState,
-                onRawScanned = { raw -> qrViewModel.handleRawScanned(raw) },
+            QrScanScreenRoute(
                 onBack = { navController.popBackStack() }
             )
         }
