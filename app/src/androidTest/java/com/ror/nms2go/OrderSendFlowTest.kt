@@ -72,7 +72,7 @@ class OrderSendFlowTest {
                 onDismissParsed = { parsed.value = null },
                 orderQuantities = mapOf(0 to 2),
                 onQuantityChange = { _, _ -> },
-                analytics = Analytics { _, _ -> }
+                analytics = { _, _ -> }
             )
         }
         TestVisuals.afterSetContent()
@@ -191,8 +191,8 @@ class OrderSendFlowTest {
         val parsed = mutableStateOf<ParsedExcel?>(null)
         val overviewResultsState = mutableStateOf<List<com.ror.nms2go.data.SenderOverview>>(emptyList())
         val sender = com.ror.nms2go.data.SenderEntity(
-            companyName = "Test Co",
-            inboundEmail = "sender@example.com"
+            inboundEmail = "sender@example.com",
+            parser = "alba"
         )
         FakeSenders.senders.value = listOf(sender)
         val parsedExcel = ParsedExcel(
@@ -239,7 +239,7 @@ class OrderSendFlowTest {
                 onDismissParsed = { parsed.value = null },
                 orderQuantities = mapOf(0 to 2),
                 onQuantityChange = { _, _ -> },
-                analytics = Analytics { _, _ -> }
+                analytics = { _, _ -> }
             )
         }
         TestVisuals.afterSetContent()
@@ -283,7 +283,7 @@ class OrderSendFlowTest {
             .assertCountEquals(1)
         rule.onNodeWithText(appContext.getString(R.string.overview_intro)).assertIsDisplayed()
         // Overview must contain at least one item (N= senders.size) after reload, not blank
-        rule.onNodeWithText("Test Co", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Альба", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Price list", substring = true).assertIsDisplayed()
         assertEquals(callsAfterStart + 1, loadCalls)
         // Navigate back to Orders to ensure order still correctly reflected

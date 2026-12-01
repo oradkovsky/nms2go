@@ -11,13 +11,35 @@ import java.io.File
 class ExcelParserTest {
 
     @Test
-    fun supplierPrefix_matchesByPrefixAndName() {
-        assertEquals("dekada", ExcelParser.supplierPrefix("dekada_prices_12-08-2026.xls"))
-        assertEquals("alba", ExcelParser.supplierPrefix("ALBA_55.xls"))
-        assertEquals("venta", ExcelParser.supplierPrefix("venta.xls"))
-        assertEquals("dekada", ExcelParser.supplierPrefix("прайс_Декада_12.08.2026.xls"))
-        assertEquals("volynpharm", ExcelParser.supplierPrefix("ВолиньФарм прайс 13.08.xls"))
-        assertNull(ExcelParser.supplierPrefix("unknown_supplier.xls"))
+    fun supplierName_comesFromHardcodedParserOptions() {
+        assertEquals("Декада", ExcelParser.supplierName("dekada"))
+        assertEquals("Свфарм", ExcelParser.supplierName("svpharm"))
+        assertNull(ExcelParser.supplierName("unknown"))
+    }
+
+    @Test
+    fun svpharm_parsesRowsWithItsSupplierName() {
+        val file = workbookFile("unknown_supplier.xls") { workbook ->
+            val sheet = workbook.createSheet()
+            val row = sheet.createRow(1)
+            row.createCell(1).setCellValue("SV-101")
+            row.createCell(2).setCellValue("Аспірин")
+            row.createCell(3).setCellValue("Bayer")
+            row.createCell(4).setCellValue("Так")
+            row.createCell(6).setCellValue(12.5)
+        }
+
+        val parsed = ExcelParser.parseFile(file, "svpharm", "01-12-2026")
+
+        assertNotNull(parsed)
+        assertEquals("Свфарм", parsed!!.supplier)
+        assertEquals(1, parsed.rows.size)
+        assertEquals("Аспірин", parsed.rows[0].article)
+        assertEquals("Bayer", parsed.rows[0].vendor)
+        assertEquals(12.5, parsed.rows[0].price!!, 0.001)
+        assertEquals("Так", parsed.rows[0].vat)
+        assertEquals("SV-101", parsed.rows[0].code)
+        assertEquals("Свфарм 01-12-2026", parsed.rows[0].counteragent)
     }
 
     @Test
@@ -50,18 +72,20 @@ class ExcelParserTest {
     }
 
     @Test
-    fun parseFile_guessesParserFromContentWhenFileNameUnknown() {
+    fun parseFile_requiresExplicitParserSelection() {
         val file = workbookFile("price.xls") { workbook ->
             val sheet = workbook.createSheet()
-            val rowA = sheet.createRow(1)
-            rowA.createCell(0).setCellValue("Аспірин")
-            rowA.createCell(1).setCellValue("Bayer")
-            rowA.createCell(3).setCellValue(12.0)
-            rowA.createCell(5).setCellValue("101")
-            rowA.createCell(6).setCellValue("Y")
+            repeat(4) { sheet.createRow(it) }
+            val rowA = sheet.createRow(4)
+            rowA.createCell(1).setCellValue("Аспірин")
+            rowA.createCell(3).setCellValue("Bayer")
+            rowA.createCell(5).setCellValue(12.0)
+            rowA.createCell(9).setCellValue("З ПДВ")
+            rowA.createCell(10).setCellValue("101")
         }
 
-        val parsed = ExcelParser.parseFile(file)
+        assertNull(ExcelParser.parseFile(file))
+        val parsed = ExcelParser.parseFile(file, "dekada")
         assertNotNull(parsed)
         assertEquals(1, parsed!!.rows.size)
         assertEquals("Аспірин", parsed.rows[0].article)
@@ -70,8 +94,9 @@ class ExcelParserTest {
     @Test
     fun parserOptions_containsAllSuppliers() {
         val options = ExcelParser.parserOptions()
-        assertEquals(10, options.size)
+        assertEquals(11, options.size)
         assertTrue(options.any { it.first == "dekada" })
+        assertTrue(options.any { it == ("svpharm" to "Свфарм") })
         assertTrue(options.all { (prefix, label) -> prefix.isNotBlank() && label.isNotBlank() })
     }
 
@@ -98,7 +123,7 @@ class ExcelParserTest {
             rowB.createCell(10).setCellValue("102")
         }
 
-        val parsed = ExcelParser.parseFile(file)
+        val parsed = ExcelParser.parseFile(file, "dekada")
         assertNotNull(parsed)
         val result = parsed!!
         assertEquals("Декада", result.supplier)
@@ -142,7 +167,7 @@ class ExcelParserTest {
             rowC.createCell(10).setCellValue("103")
         }
 
-        val parsed = ExcelParser.parseFile(file)
+        val parsed = ExcelParser.parseFile(file, "dekada")
         assertNotNull(parsed)
         assertEquals(1, parsed!!.rows.size)
         assertEquals("Аспірин", parsed.rows[0].article)

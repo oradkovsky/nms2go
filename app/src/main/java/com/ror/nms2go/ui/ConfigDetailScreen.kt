@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -27,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +77,7 @@ fun ConfigDetailScreen(
             DetailForm(
                 item = uiState.item,
                 isEditing = uiState.isEditing,
+                isSaving = uiState.saveState == ConfigSaveState.Saving,
                 canSave = canSave,
                 validationErrors = uiState.validationErrors,
                 onSave = onSave,
@@ -82,6 +85,29 @@ fun ConfigDetailScreen(
                 onDelete = onDelete,
                 onBack = onBack
             )
+            val saveError = (uiState.saveState as? ConfigSaveState.Failed)?.error
+            if (saveError != null) {
+                AlertDialog(
+                    onDismissRequest = onClearValidationErrors,
+                    title = { Text(stringResource(R.string.config_save_error_title)) },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (saveError == ConfigSaveError.DUPLICATE_EMAIL) {
+                                    R.string.config_email_duplicate
+                                } else {
+                                    R.string.config_save_failed
+                                }
+                            )
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = onClearValidationErrors) {
+                            Text(stringResource(R.string.config_save_error_dismiss))
+                        }
+                    }
+                )
+            }
         }
     }
 }
@@ -90,6 +116,7 @@ fun ConfigDetailScreen(
 private fun DetailForm(
     item: ConfigDetailItem,
     isEditing: Boolean,
+    isSaving: Boolean,
     canSave: (ConfigDetailItem) -> Boolean,
     validationErrors: ConfigValidationErrors,
     onSave: (ConfigDetailItem) -> Boolean,
@@ -97,13 +124,11 @@ private fun DetailForm(
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    var company by rememberSaveable(item.company) { mutableStateOf(item.company) }
     var inboundEmail by rememberSaveable(item.inboundEmail) { mutableStateOf(item.inboundEmail) }
     var outboundEmail by rememberSaveable(item.outboundEmail) { mutableStateOf(item.outboundEmail) }
     var parser by rememberSaveable(item.parser) { mutableStateOf(item.parser) }
     var skipKeywords by rememberSaveable(item.skipKeywords) { mutableStateOf(item.skipKeywords) }
     val editedItem = item.copy(
-        company = company,
         inboundEmail = inboundEmail,
         outboundEmail = outboundEmail,
         parser = parser,
@@ -117,14 +142,6 @@ private fun DetailForm(
             .imePadding()
             .padding(20.dp)
     ) {
-        OutlinedTextField(
-            value = company,
-            onValueChange = { company = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.config_company_label)) },
-            singleLine = true
-        )
-        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = inboundEmail,
             onValueChange = {
@@ -183,10 +200,9 @@ private fun DetailForm(
         ) {
             OutlinedButton(
                 onClick = {
-                    val saved = onSave(editedItem)
-                    if (saved) onBack()
+                    onSave(editedItem)
                 },
-                enabled = canSave(editedItem),
+                enabled = !isSaving && canSave(editedItem),
                 modifier = Modifier.weight(1f, fill = false)
             ) {
                 Icon(
@@ -195,7 +211,9 @@ private fun DetailForm(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = stringResource(R.string.config_save_button),
+                    text = stringResource(
+                        if (isSaving) R.string.config_saving_button else R.string.config_save_button
+                    ),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -237,10 +255,9 @@ private fun ConfigDetailScreenEditPreview() {
         ConfigDetailScreen(
             uiState = ConfigDetailUiState.Content(
                 ConfigDetailItem(
-                    company = "Acme Corp",
                     inboundEmail = "billing@acme.com",
                     outboundEmail = "user@example.com",
-                    parser = ""
+                    parser = "dekada"
                 ),
                 isEditing = true
             ),
@@ -303,8 +320,7 @@ private fun ParserDropdown(
     parser: String,
     onParserChange: (String) -> Unit
 ) {
-    val autoLabel = stringResource(R.string.config_parser_auto)
-    val options = remember { listOf("" to autoLabel) + ExcelParser.parserOptions() }
+    val options = remember { ExcelParser.parserOptions() }
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {

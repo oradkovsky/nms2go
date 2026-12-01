@@ -1,5 +1,6 @@
 package com.ror.nms2go
 
+import com.ror.nms2go.utils.AppLog
 import java.text.SimpleDateFormat
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -8,7 +9,9 @@ import java.util.Date
 import java.util.Locale
 
 object EmailDateParser {
-    private val overviewOutputFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+    private const val TAG = "EmailDateParser"
+    private const val OVERVIEW_OUTPUT_PATTERN = "dd.MM.yyyy HH:mm"
+
     private val rfc1123 = DateTimeFormatter.RFC_1123_DATE_TIME
 
     private val fallbackPatterns = listOf(
@@ -23,12 +26,11 @@ object EmailDateParser {
         "EEE MMM dd HH:mm:ss yyyy"
     )
 
-    /**
-     * For overview: returns `dd.MM.yyyy HH:mm` in device locale/timezone – the actual price date/time.
-     * Prefers Gmail `internalDate` (epoch millis when Gmail received the message) as it is the
-     * authoritative price time; falls back to parsing the `Date` header. Never falls back to `Date()`.
-     */
     fun formatForOverview(dateHeader: String?, internalDateMillis: Long?): String? {
+        val overviewOutputFormat = SimpleDateFormat(
+            OVERVIEW_OUTPUT_PATTERN,
+            Locale.getDefault()
+        )
         // Prefer internalDate – it's the exact time Gmail received the price email
         if (internalDateMillis != null) {
             return overviewOutputFormat.format(Date(internalDateMillis))
@@ -46,9 +48,10 @@ object EmailDateParser {
         try {
             val zdt = ZonedDateTime.parse(trimmed, rfc1123)
             return targetFormat.format(Date.from(zdt.toInstant()))
-        } catch (_: DateTimeParseException) {
-            // fall through
-        } catch (_: Exception) {
+        } catch (error: DateTimeParseException) {
+            AppLog.d(TAG, "RFC1123 parse failed for '$trimmed': ${error.message}")
+        } catch (error: Exception) {
+            AppLog.d(TAG, "RFC1123 parse crashed for '$trimmed': ${error.message}")
         }
         // Remove comments like " (UTC)" -> keep for pattern that includes it
         // Try SimpleDateFormat fallbacks with ENGLISH locale (month names are English)
@@ -58,7 +61,8 @@ object EmailDateParser {
                 sdf.isLenient = true
                 val date = sdf.parse(trimmed) ?: continue
                 return targetFormat.format(date)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.d(TAG, "Fallback pattern '$pattern' failed for '$trimmed': ${error.message}")
             }
         }
         // Last resort: try to remove day-of-week if mismatched (Gmail sometimes has wrong DoW)
@@ -76,7 +80,11 @@ object EmailDateParser {
                     sdf.isLenient = true
                     val date = sdf.parse(withoutDow) ?: continue
                     return targetFormat.format(date)
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    AppLog.d(
+                        TAG,
+                        "Fallback pattern '$pattern' failed for '$withoutDow': ${error.message}"
+                    )
                 }
             }
         }

@@ -33,8 +33,8 @@ class ImportSendersFromQrUseCaseTest {
     @Test
     fun validItems_insertsTrimmedSendersAndReturnsSuccess() = runTest {
         val items = listOf(
-            QrSender("  Acme ", " billing@acme.com ", " orders@acme.com ", "P1", " gift "),
-            QrSender("Beta", "beta@x.com", "", "", "")
+            QrSender("  Acme ", " billing@acme.com ", " orders@acme.com ", "alba", " gift "),
+            QrSender("Beta", "beta@x.com", "", "badm", "")
         )
 
         val result = useCase.importDecoded(items)
@@ -42,7 +42,7 @@ class ImportSendersFromQrUseCaseTest {
         assertTrue(result is ImportSendersFromQrResult.Success)
         assertEquals(2, dao.getAll().size)
         val stored = dao.getByEmail("billing@acme.com")
-        assertEquals("Acme", stored?.companyName)
+        assertEquals("alba", stored?.parser)
         assertEquals("orders@acme.com", stored?.outboundEmail)
         assertEquals("gift", stored?.skipKeywords)
     }
@@ -51,8 +51,8 @@ class ImportSendersFromQrUseCaseTest {
     fun duplicateRows_insertedOnce() = runTest {
         useCase.importDecoded(
             listOf(
-                QrSender("Acme", "a@x.com", "r@x.com", "", ""),
-                QrSender("Acme dup", "A@X.COM", "R@X.COM", "", "")
+                QrSender("Acme", "a@x.com", "r@x.com", "alba", ""),
+                QrSender("Acme dup", "A@X.COM", "R@X.COM", "alba", "")
             )
         )
 
@@ -63,8 +63,8 @@ class ImportSendersFromQrUseCaseTest {
     fun rowWithoutEmail_isSkipped() = runTest {
         useCase.importDecoded(
             listOf(
-                QrSender("NoMail", "", "r@x.com", "", ""),
-                QrSender("Acme", "a@x.com", "", "", "")
+                QrSender("NoMail", "", "r@x.com", "alba", ""),
+                QrSender("Acme", "a@x.com", "", "fitolek", "")
             )
         )
 
@@ -73,16 +73,15 @@ class ImportSendersFromQrUseCaseTest {
 
     @Test
     fun matchingExistingSender_updatesInsteadOfInserting() = runTest {
-        dao.seed(SenderEntity(companyName = "Old", inboundEmail = "a@x.com", outboundEmail = "old@x.com"))
+        dao.seed(SenderEntity(inboundEmail = "a@x.com", outboundEmail = "old@x.com"))
 
-        val result = useCase.importDecoded(listOf(QrSender("New", "a@x.com", "new@x.com", "P2", "")))
+        val result = useCase.importDecoded(listOf(QrSender("New", "a@x.com", "new@x.com", "svpharm", "")))
 
         assertTrue(result is ImportSendersFromQrResult.Success)
         assertEquals(1, dao.getAll().size)
         val stored = dao.getByEmail("a@x.com")
-        assertEquals("New", stored?.companyName)
         assertEquals("new@x.com", stored?.outboundEmail)
-        assertEquals("P2", stored?.parser)
+        assertEquals("svpharm", stored?.parser)
     }
 
     @Test
@@ -128,7 +127,6 @@ class ImportSendersFromQrUseCaseTest {
         override suspend fun updateByEmail(
             originalEmail: String,
             email: String,
-            companyName: String,
             receiverEmail: String,
             parser: String,
             skipKeywords: String

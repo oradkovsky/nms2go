@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [SenderEntity::class, SentOrderEntity::class, OrderItemEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -107,6 +107,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `senders_new` (
+                        `email` TEXT NOT NULL,
+                        `receiver_email` TEXT NOT NULL DEFAULT '',
+                        `parser` TEXT NOT NULL DEFAULT '',
+                        `skip_keywords` TEXT NOT NULL DEFAULT '',
+                        `created_at` INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(`email`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO senders_new (email, receiver_email, parser, skip_keywords, created_at)
+                    SELECT email, receiver_email, parser, skip_keywords, created_at FROM senders
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE senders")
+                db.execSQL("ALTER TABLE senders_new RENAME TO senders")
+            }
+        }
+
         private const val DATABASE_NAME = "nms2.db"
 
         private val MIGRATIONS = arrayOf(
@@ -114,7 +139,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_2_3,
             MIGRATION_3_4,
             MIGRATION_4_5,
-            MIGRATION_5_6
+            MIGRATION_5_6,
+            MIGRATION_6_7
         )
 
         fun create(context: Context): AppDatabase =

@@ -25,14 +25,12 @@ class SenderRepository @Inject constructor(
     suspend fun updateByEmail(
         originalEmail: String,
         email: String,
-        companyName: String,
         receiverEmail: String,
         parser: String,
         skipKeywords: String
     ): Int = senderDao.updateByEmail(
         originalEmail = originalEmail,
         email = email,
-        companyName = companyName,
         receiverEmail = receiverEmail,
         parser = parser,
         skipKeywords = skipKeywords

@@ -2,6 +2,7 @@ package com.ror.nms2go.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ror.nms2go.ExcelParser
 import com.ror.nms2go.analytics.Analytics
 import com.ror.nms2go.analytics.AnalyticsEvents
 import com.ror.nms2go.data.SenderEntity
@@ -119,7 +120,8 @@ class OverviewViewModel @Inject constructor(
                     senderQuery = overview.senderQuery,
                     companyName = currentSenders
                         .firstOrNull { it.inboundEmail == overview.senderQuery }
-                        ?.companyName,
+                        ?.parser
+                        ?.let(ExcelParser::supplierName),
                     subject = overview.subject?.let { displaySubject(it, overview.date) },
                     date = overview.date,
                     status = overview.status.toUiItemStatus()
