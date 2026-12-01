@@ -9,22 +9,19 @@ import com.ror.nms2go.ParsedExcel
 import com.ror.nms2go.R
 import com.ror.nms2go.analytics.Analytics
 import com.ror.nms2go.analytics.AnalyticsEvents
-import com.ror.nms2go.utils.AppLog
-import com.ror.nms2go.data.SenderOverview
 import com.ror.nms2go.data.GmailAuthManager
 import com.ror.nms2go.data.GmailAuthResult
 import com.ror.nms2go.data.GmailRepository
 import com.ror.nms2go.data.SenderEntity
+import com.ror.nms2go.data.SenderOverview
 import com.ror.nms2go.data.SenderRepository
 import com.ror.nms2go.di.IoDispatcher
+import com.ror.nms2go.utils.AppLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +29,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Whether cached overview results must be dropped because the sender config changed
@@ -130,7 +131,8 @@ class OrderWorkflowViewModel @Inject constructor(
 
     fun startOrderForOverview(overview: SenderOverview) {
         viewModelScope.launch {
-            val sender = senderRepository.getAll().firstOrNull { it.inboundEmail == overview.senderQuery }
+            val sender =
+                senderRepository.getAll().firstOrNull { it.inboundEmail == overview.senderQuery }
             startOrder(listOf(OrderItem(overview, sender?.parser.orEmpty(), sender)))
         }
     }
@@ -195,7 +197,8 @@ class OrderWorkflowViewModel @Inject constructor(
     }
 
     private suspend fun loadOverview(senders: List<SenderEntity>, accessToken: String) {
-        val label = if (senders.size == 1) senders.first().inboundEmail else "${senders.size} senders"
+        val label =
+            if (senders.size == 1) senders.first().inboundEmail else "${senders.size} senders"
         updateState {
             it.copy(
                 statusText = context.getString(
@@ -260,7 +263,7 @@ class OrderWorkflowViewModel @Inject constructor(
             val supplierWithDates = linkedMapOf<String, String>()
             val skipped = mutableListOf<String>()
             for ((index, item) in items.withIndex()) {
-                coroutineContext.ensureActive()
+                currentCoroutineContext().ensureActive()
                 val attachment = item.overview.attachment
                 if (attachment == null) {
                     skipped += item.overview.senderQuery
@@ -300,7 +303,7 @@ class OrderWorkflowViewModel @Inject constructor(
                             ) + " (${supplierWithDates.size}/${items.size})"
                         )
                     }
-                    if (index == 0) delay(FIRST_RESULT_DISPLAY_MILLIS)
+                    if (index == 0) delay(FIRST_RESULT_DISPLAY_MILLIS.milliseconds)
                 }
             }
 
