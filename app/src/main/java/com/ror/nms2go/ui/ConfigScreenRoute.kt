@@ -45,7 +45,7 @@ import com.ror.nms2go.ui.theme.ThemedPreview
 import com.ror.nms2go.utils.generateQrCode
 
 @Composable
-fun ConfigScreen(
+fun ConfigScreenRoute(
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
     onScanQr: () -> Unit,

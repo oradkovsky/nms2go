@@ -18,7 +18,7 @@ import com.ror.nms2go.ParsedExcel
 import com.ror.nms2go.data.SenderOverview
 import com.ror.nms2go.ui.ConfigDetailScreen
 import com.ror.nms2go.ui.ConfigDetailViewModel
-import com.ror.nms2go.ui.ConfigScreen
+import com.ror.nms2go.ui.ConfigScreenRoute
 import com.ror.nms2go.ui.OrderDetailScreen
 import com.ror.nms2go.ui.OrdersHistoryScreen
 import com.ror.nms2go.ui.OverviewScreen
@@ -84,7 +84,7 @@ fun Nms2GoNavHost(
             )
         }
         composable(Destinations.CONFIG) {
-            ConfigScreen(
+            ConfigScreenRoute(
                 onAdd = {
                     navController.navigate("config_detail")
                 },
