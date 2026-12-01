@@ -2,12 +2,7 @@ package com.ror.nms2go.ui.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -16,20 +11,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.ror.nms2go.ParsedExcel
 import com.ror.nms2go.data.SenderOverview
-import com.ror.nms2go.ui.ConfigDetailScreen
-import com.ror.nms2go.ui.ConfigDetailViewModel
-import com.ror.nms2go.ui.ConfigScreen
+import com.ror.nms2go.ui.ConfigDetailScreenRoute
+import com.ror.nms2go.ui.ConfigScreenRoute
 import com.ror.nms2go.ui.OrderDetailScreen
 import com.ror.nms2go.ui.OrdersHistoryScreen
-import com.ror.nms2go.ui.OverviewScreen
-import com.ror.nms2go.ui.OverviewViewModel
-import com.ror.nms2go.ui.ParsedScreen
-import com.ror.nms2go.ui.ParsedViewModel
-import com.ror.nms2go.ui.QrScanScreen
-import com.ror.nms2go.ui.QrScanUiState
-import com.ror.nms2go.ui.QrScanViewModel
-import com.ror.nms2go.ui.ReviewScreen
-import com.ror.nms2go.ui.ReviewViewModel
+import com.ror.nms2go.ui.OverviewScreenRoute
+import com.ror.nms2go.ui.ParsedScreenRoute
+import com.ror.nms2go.ui.QrScanScreenRoute
+import com.ror.nms2go.ui.ReviewScreenRoute
 
 @Composable
 fun Nms2GoNavHost(
@@ -57,21 +46,12 @@ fun Nms2GoNavHost(
         popExitTransition = { slideOutBack() }
     ) {
         composable(Destinations.OVERVIEW) {
-            val overviewViewModel: OverviewViewModel = hiltViewModel()
-            val overviewUiModel by overviewViewModel.uiModel.collectAsState()
-
-            LaunchedEffect(loading, statusText, overviewResults) {
-                overviewViewModel.updateData(loading, statusText, overviewResults)
-            }
-            LaunchedEffect(overviewViewModel) {
-                overviewViewModel.loadRequests.collect { onLoad() }
-            }
-            LaunchedEffect(overviewViewModel) {
-                overviewViewModel.parseItemRequests.collect(onParseItem)
-            }
-            OverviewScreen(
-                uiModel = overviewUiModel,
-                onItemClicked = overviewViewModel::onItemClicked,
+            OverviewScreenRoute(
+                loading = loading,
+                statusText = statusText,
+                overviewResults = overviewResults,
+                onLoad = onLoad,
+                onParseItem = onParseItem,
                 onNavigateToConfig = {
                     navController.navigate(Destinations.CONFIG) {
                         popUpTo(navController.graph.findStartDestination().id) {
@@ -84,7 +64,7 @@ fun Nms2GoNavHost(
             )
         }
         composable(Destinations.CONFIG) {
-            ConfigScreen(
+            ConfigScreenRoute(
                 onAdd = {
                     navController.navigate("config_detail")
                 },
@@ -99,19 +79,7 @@ fun Nms2GoNavHost(
             )
         }
         composable(Destinations.QR_SCAN) {
-            val qrViewModel: QrScanViewModel = hiltViewModel()
-            val qrUiState by qrViewModel.uiState.collectAsState()
-            LaunchedEffect(qrViewModel) {
-                qrViewModel.uiState.collect { state ->
-                    if (state is QrScanUiState.Success) {
-                        navController.popBackStack()
-                        qrViewModel.consumeSuccess()
-                    }
-                }
-            }
-            QrScanScreen(
-                uiState = qrUiState,
-                onRawScanned = { raw -> qrViewModel.handleRawScanned(raw) },
+            QrScanScreenRoute(
                 onBack = { navController.popBackStack() }
             )
         }
@@ -125,64 +93,26 @@ fun Nms2GoNavHost(
                 }
             )
         ) {
-            val viewModel: ConfigDetailViewModel = hiltViewModel()
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            ConfigDetailScreen(
-                uiState = uiState,
-                onSave = viewModel::save,
-                onDelete = { email -> viewModel.delete(email) },
+            ConfigDetailScreenRoute(
                 onBack = { navController.popBackStack() }
             )
         }
         composable(Destinations.PARSED) {
-            val parsedViewModel: ParsedViewModel = hiltViewModel()
-            val parsedUiState by parsedViewModel.uiState.collectAsState()
-            LaunchedEffect(parsedExcel, orderQuantities, loading, orderLoadingProgress) {
-                parsedViewModel.updateData(
-                    parsedExcel,
-                    orderQuantities,
-                    loading && orderLoadingProgress != null,
-                    orderLoadingProgress
-                )
-            }
-            LaunchedEffect(parsedViewModel) {
-                parsedViewModel.quantityChangeEvent.collect { (index, qty) ->
-                    onQuantityChange(index, qty)
-                }
-            }
-            ParsedScreen(
-                uiState = parsedUiState,
-                onQueryChange = parsedViewModel::onQueryChange,
-                onClearQuery = parsedViewModel::onClearQuery,
-                onPageChange = parsedViewModel::onPageChange,
-                onQuantityChange = parsedViewModel::onQuantityChange,
+            ParsedScreenRoute(
+                parsedExcel = parsedExcel,
+                orderQuantities = orderQuantities,
+                isLoading = loading,
+                orderLoadingProgress = orderLoadingProgress,
+                onQuantityChange = onQuantityChange,
                 onBack = onBackToOverview
             )
         }
         composable(Destinations.REVIEW) {
-            val reviewViewModel =
-                hiltViewModel<ReviewViewModel, ReviewViewModel.Factory>(
-                    creationCallback = { factory ->
-                        factory.create(parsedExcel, orderQuantities)
-                    }
-                )
-            val reviewUiState by reviewViewModel.uiState.collectAsState()
-            LaunchedEffect(reviewViewModel) {
-                reviewViewModel.quantityChangeEvent.collect { (index, qty) ->
-                    onQuantityChange(index, qty)
-                }
-            }
-            LaunchedEffect(reviewViewModel) {
-                reviewViewModel.orderSent.collect {
-                    onOrderSent()
-                }
-            }
-            ReviewScreen(
-                uiState = reviewUiState,
-                onQuantityChange = reviewViewModel::onQuantityChange,
-                onOrderRequested = reviewViewModel::onOrderRequested,
-                onConfirmOrder = reviewViewModel::onConfirmOrder,
-                onDismissConfirm = reviewViewModel::onDismissConfirm,
+            ReviewScreenRoute(
+                parsedExcel = parsedExcel,
+                orderQuantities = orderQuantities,
+                onQuantityChange = onQuantityChange,
+                onOrderSent = onOrderSent,
                 onBack = { navController.popBackStack() }
             )
         }

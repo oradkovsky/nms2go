@@ -91,6 +91,21 @@ Create a task to add or review unit tests in every file that contains business l
 
 Espresso or Compose UI tests live in the `test` sourceset because they will be run with Robolectric. If instrumented (emulator or device) tests are requested, put them in the `androidTest` sourceset.
 
+### Preflight: check device storage before instrumented tests
+
+Before running any device-based test task (for example `connectedDebugAndroidTest`), verify the target device has enough free space. APK installation can fail with `INSTALL_FAILED_INSUFFICIENT_STORAGE` before a single test runs.
+
+1. Confirm the intended device: `adb devices -l`
+2. Check free space: `adb shell df -h /data`
+3. Compare free space against the combined size of the app and test APKs found in `app/build/outputs/apk/**/*.apk`. Leave generous headroom, because installation may temporarily require substantially more space than the APK size.
+4. If space is low, free it before rerunning:
+   - `adb shell cmd package trim-caches 2G`
+   - `adb uninstall <stale-app-package>` and `adb uninstall <stale-test-package>` (verify package names with `adb shell pm list packages`)
+   - Remove large files from `/data/local/tmp`
+5. Recheck `df -h /data`, then run the test command.
+
+Do not retry the test task without addressing low storage; it will keep failing during installation and no tests will execute.
+
 ## Step 7: Test databases
 
 If the database is using SQLite (using Room, SQLDelight, etc.), create instrumented tests using an in-memory database to make sure that they work with the SQLite engine on device.

@@ -29,15 +29,19 @@ data class ConfigDetailItem(
 
 sealed interface ConfigDetailUiState {
     data object Loading : ConfigDetailUiState
-    data class Content(val item: ConfigDetailItem, val isEditing: Boolean) : ConfigDetailUiState
+    data class Content(
+        val item: ConfigDetailItem,
+        val isEditing: Boolean,
+        val validationErrors: ConfigValidationErrors = ConfigValidationErrors()
+    ) : ConfigDetailUiState
     data object NotFound : ConfigDetailUiState
 }
 
 data class ConfigValidationErrors(
-    val inboundEmail: Boolean = false,
-    val outboundEmail: Boolean = false
+    val isInboundEmailInvalid: Boolean = false,
+    val isOutboundEmailInvalid: Boolean = false
 ) {
-    val hasErrors: Boolean get() = inboundEmail || outboundEmail
+    val hasErrors: Boolean get() = isInboundEmailInvalid || isOutboundEmailInvalid
 }
 
 @HiltViewModel
@@ -47,11 +51,11 @@ class ConfigDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val originalEmail: String? =
+    private val originalSenderInboundEmail: String? =
         savedStateHandle.get<String>(DestinationArgs.SENDER_EMAIL)?.takeIf { it.isNotBlank() }
 
     private val _uiState: MutableStateFlow<ConfigDetailUiState> = MutableStateFlow(
-        if (originalEmail == null) {
+        if (originalSenderInboundEmail == null) {
             ConfigDetailUiState.Content(ConfigDetailItem(), isEditing = false)
         } else {
             ConfigDetailUiState.Loading
@@ -59,10 +63,16 @@ class ConfigDetailViewModel @Inject constructor(
     )
     val uiState: StateFlow<ConfigDetailUiState> = _uiState.asStateFlow()
 
+    fun canSave(item: ConfigDetailItem): Boolean {
+        if (item.company.isBlank()) return false
+        val state = _uiState.value as? ConfigDetailUiState.Content ?: return false
+        return !state.isEditing || item != state.item
+    }
+
     init {
-        if (originalEmail != null) {
+        if (originalSenderInboundEmail != null) {
             viewModelScope.launch {
-                val entity = senderRepository.getByEmail(originalEmail)
+                val entity = senderRepository.getByEmail(originalSenderInboundEmail)
                 _uiState.value = if (entity == null) {
                     ConfigDetailUiState.NotFound
                 } else {
@@ -72,16 +82,22 @@ class ConfigDetailViewModel @Inject constructor(
         }
     }
 
-    fun save(item: ConfigDetailItem): ConfigValidationErrors {
+    fun save(item: ConfigDetailItem): Boolean {
         val errors = ConfigValidationErrors(
-            inboundEmail = !isValidEmail(item.inboundEmail),
-            outboundEmail = item.outboundEmail.isNotBlank() && !isValidEmail(item.outboundEmail)
+            isInboundEmailInvalid = !isValidEmail(item.inboundEmail),
+            isOutboundEmailInvalid = !isValidEmail(item.outboundEmail)
         )
-        if (errors.hasErrors) return errors
+        if (errors.hasErrors) {
+            val currentState = _uiState.value
+            if (currentState is ConfigDetailUiState.Content) {
+                _uiState.value = currentState.copy(validationErrors = errors)
+            }
+            return false
+        }
 
         viewModelScope.launch {
             saveSenderUseCase(
-                inboundEmailBeforeChange = originalEmail,
+                inboundEmailBeforeChange = originalSenderInboundEmail,
                 companyName = item.company,
                 inboundEmail = item.inboundEmail,
                 outboundEmail = item.outboundEmail,
@@ -89,7 +105,14 @@ class ConfigDetailViewModel @Inject constructor(
                 skipKeywords = item.skipKeywords
             )
         }
-        return errors
+        return true
+    }
+
+    fun clearValidationErrors() {
+        val currentState = _uiState.value
+        if (currentState is ConfigDetailUiState.Content && currentState.validationErrors.hasErrors) {
+            _uiState.value = currentState.copy(validationErrors = ConfigValidationErrors())
+        }
     }
 
     fun delete(email: String) {
@@ -106,6 +129,8 @@ class ConfigDetailViewModel @Inject constructor(
         skipKeywords = skipKeywords
     )
 
-    private fun isValidEmail(value: String): Boolean =
-        Patterns.EMAIL_ADDRESS.matcher(value.trim()).matches()
+    private fun isValidEmail(value: String): Boolean {
+        if (value.isBlank()) return false
+        return Patterns.EMAIL_ADDRESS.matcher(value.trim()).matches()
+    }
 }

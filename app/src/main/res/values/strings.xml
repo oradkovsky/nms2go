@@ -23,7 +23,7 @@
     <string name="config_add_title">Add supplier</string>
     <string name="config_company_label">Company name</string>
     <string name="config_sender_label">Sender email</string>
-    <string name="config_receiver_label">Recipient email (optional)</string>
+    <string name="config_receiver_label">Recipient email</string>
     <string name="config_email_invalid">Enter a valid email address</string>
     <string name="config_parser_label">Excel parser</string>
     <string name="config_parser_auto">Auto (by file name)</string>

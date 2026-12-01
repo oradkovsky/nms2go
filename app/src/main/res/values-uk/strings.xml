@@ -23,7 +23,8 @@
     <string name="config_add_title">Додати постачальника</string>
     <string name="config_company_label">Назва компанії</string>
     <string name="config_sender_label">Email відправника</string>
-    <string name="config_receiver_label">Email отримувача (необов\'язково)</string>
+    <string name="config_receiver_label">Email отримувача</string>
+    <string name="config_email_invalid">Введіть коректну адресу електронної пошти</string>
     <string name="config_parser_label">Парсер Excel</string>
     <string name="config_parser_auto">Автоматично (за назвою файлу)</string>
     <string name="config_skip_keywords_label">Пропускати листи з ключовими словами (необов\'язково)</string>
