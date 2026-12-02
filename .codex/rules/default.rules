@@ -1,0 +1,91 @@
+# .codex/rules/default.rules
+
+# ==========================================
+# 1. ALLOW: Local Builds, Unit Tests & Linting
+# ==========================================
+prefix_rule(
+    pattern = ["./gradlew", [
+        "assembleDebug",
+        "testDebugUnitTest",
+        "lintDebug",
+        "ktlintCheck",
+        "detekt",
+        "check",
+        "dependencies",
+        "tasks",
+    ]],
+    decision = "allow",
+)
+
+# Read-only Git inspection
+prefix_rule(
+    pattern = ["git", ["status", "diff", "log", "branch", "show"]],
+    decision = "allow",
+)
+
+# Read-only ADB inspection (devices, logs, installed packages)
+prefix_rule(
+    pattern = ["adb", ["devices", "logcat", "get-state"]],
+    decision = "allow",
+)
+
+# ==========================================
+# 2. PROMPT: Device Actions, Clean Builds & Git Writes
+# ==========================================
+# Running instrumentation tests or installing APKs on connected devices/emulators
+prefix_rule(
+    pattern = ["./gradlew", ["installDebug", "connectedDebugAndroidTest", "clean"]],
+    decision = "prompt",
+)
+
+# ADB device state changes (installing, uninstalling, shell commands, clearing app data)
+prefix_rule(
+    pattern = ["adb", ["install", "uninstall", "shell", "push", "pull", "reboot"]],
+    decision = "prompt",
+)
+
+# Local/remote Git mutations
+prefix_rule(
+    pattern = ["git", ["commit", "push", "pull", "merge", "rebase", "checkout"]],
+    decision = "prompt",
+)
+
+# ==========================================
+# 3. FORBIDDEN: Release Signing, Publishing & Destructive Ops
+# ==========================================
+# Prevent accidental Play Store uploads, release builds, or Maven publishing
+prefix_rule(
+    pattern = ["./gradlew", [
+        "assembleRelease",
+        "bundleRelease",
+        "publish",
+        "publishReleaseBundle",
+        "publishReleaseApk",
+    ]],
+    decision = "forbidden",
+    justification = "Release builds and store/artifact publishing must be run via CI or manually.",
+)
+
+# Prevent wiping connected devices or modifying system partitions
+prefix_rule(
+    pattern = ["adb", ["root", "remount", "sideload"]],
+    decision = "forbidden",
+    justification = "System-level ADB commands are blocked.",
+)
+
+# Standard destructive & network guardrails
+prefix_rule(
+    pattern = ["rm", "-rf"],
+    decision = "forbidden",
+    justification = "Recursive force-delete is blocked.",
+)
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f"]],
+    decision = "forbidden",
+    justification = "Force-pushing is prohibited.",
+)
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "Hard resets discard uncommitted work.",
+)
