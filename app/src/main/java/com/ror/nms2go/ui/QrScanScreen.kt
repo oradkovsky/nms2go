@@ -104,20 +104,16 @@ fun QrScanScreen(
         }
 
         (scannerError ?: vmError)?.let { message ->
-            Column(
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(16.dp)
-            ) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp)
-                )
-            }
+                    .fillMaxWidth()
+                    .padding(8.dp)
+            )
         }
     }
 }
